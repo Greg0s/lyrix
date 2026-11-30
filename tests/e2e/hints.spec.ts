@@ -8,9 +8,9 @@ import { KNOWN_MISSES } from "../unit/worker/knownMisses";
  * on the way.
  */
 
-async function guessNonsense(page: Page, count: number): Promise<void> {
+async function guessNonsense(page: Page, count: number, from = 0): Promise<void> {
   const input = page.getByPlaceholder("Propose un mot…");
-  for (const word of KNOWN_MISSES.slice(0, count)) {
+  for (const word of KNOWN_MISSES.slice(from, from + count)) {
     await input.fill(word);
     await input.press("Enter");
     await expect(input).toHaveValue("");
@@ -30,13 +30,32 @@ test("unlocks a hint at 50 guesses, reveals the one picked, and keeps it on relo
   await card.getByRole("button", { name: /Époque/ }).click();
   const value = card.locator(".lyrix-hint.is-revealed .lyrix-hint-value");
   await expect(value).toHaveText(/^Années \d+$/);
-  await expect(card.getByText("1 / 3")).toBeVisible();
+  await expect(card.getByText("1 / 4")).toBeVisible();
   const era = await value.textContent();
 
   await page.reload();
   await expect(page.getByRole("region", { name: "Indices" }).locator(".lyrix-hint.is-revealed .lyrix-hint-value")).toHaveText(
     era ?? ""
   );
+});
+
+test("offers the extract at 250 guesses, apart from the three", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Indices" });
+  await guessNonsense(page, 249);
+  await expect(card.getByRole("button", { name: /Extrait/ })).toHaveCount(0);
+  await guessNonsense(page, 1, 249);
+  await expect(card.getByText("4 à choisir")).toBeVisible();
+
+  // Whether Deezer has the day's song depends on the song: either its seconds
+  // are offered, or the card says there are none and nothing was spent.
+  await card.getByRole("button", { name: /Extrait/ }).click();
+  const play = card.getByRole("button", { name: /Écouter 5 s/ });
+  const none = card.getByText("Pas d'extrait pour cette chanson.");
+  await expect(play.or(none)).toBeVisible();
+  // The three are still there to pick, whichever it was.
+  await expect(card.getByText("3 à choisir")).toBeVisible();
 });
 
 test.describe("on a phone", () => {

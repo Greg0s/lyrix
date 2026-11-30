@@ -5,6 +5,7 @@ import { markTourSeen } from "../../../src/tourStorage";
 import { utcDay } from "../../../src/game/daily";
 import type { GuessDelta, HintAnswer, RoundHints, RoundView } from "../../../src/game/types";
 import { flushSavedRound } from "../../../src/roundStorage";
+import { NoHintAudioError } from "../../../src/api/base";
 
 /**
  * The hints card as the player meets it: a guess that reaches a threshold,
@@ -153,6 +154,38 @@ describe("the hints card", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(within(card()).getByText("Rock")).toBeTruthy();
     expect(wordTokenRenders.count).toBe(0);
+  });
+
+  it("offers the extract at 250 guesses, and plays it from the Worker only once pressed", async () => {
+    const taken = { era: "Années 90", artistType: "Un groupe", style: "Rock" };
+    await mountGame({ tried: 250, used: ["era", "artistType", "style"], values: taken });
+    revealHint.mockResolvedValue({ state: "state-2", hints: { tried: 250, used: ["era", "artistType", "style"], values: taken, audio: "tok" } });
+
+    await act(async () => {
+      fireEvent.click(within(card()).getByRole("button", { name: /Extrait/ }));
+    });
+
+    expect(revealHint).toHaveBeenCalledWith("state-0", "audio");
+    expect(within(card()).getByRole("button", { name: /Écouter 5 s/ })).toBeTruthy();
+    expect(within(card()).getByText("Mets le son")).toBeTruthy();
+    const audio = card().querySelector("audio");
+    expect(audio?.getAttribute("preload")).toBe("none");
+    expect(new URL(audio?.getAttribute("src") ?? "").pathname).toBe("/api/hint-audio/tok");
+    expect(within(card()).getByText("4 / 4")).toBeTruthy();
+    expect(wordTokenRenders.count).toBe(0);
+  });
+
+  it("says when the song has no extract, and offers it no more", async () => {
+    await mountGame({ tried: 250, used: [], values: {} });
+    revealHint.mockRejectedValue(new NoHintAudioError());
+
+    await act(async () => {
+      fireEvent.click(within(card()).getByRole("button", { name: /Extrait/ }));
+    });
+
+    expect(within(card()).getAllByText("Pas d'extrait pour cette chanson.").length).toBeGreaterThan(0);
+    expect(within(card()).queryByRole("button", { name: /Extrait/ })).toBeNull();
+    expect(within(card()).getByText("3 à choisir")).toBeTruthy();
   });
 
   it("comes after the \"Chercher à plusieurs\" card, not before it", async () => {

@@ -317,7 +317,13 @@ export function GameScreen() {
   const dialogs = (
     <>
       {dialog === "hints" && round?.hints ? (
-        <HintSheet hints={round.hints} group={playingRoom} onReveal={game.revealHint} onClosed={closeDialog} />
+        <HintSheet
+          hints={round.hints}
+          group={playingRoom}
+          onReveal={game.revealHint}
+          onClosed={closeDialog}
+          noAudio={game.noHintAudio}
+        />
       ) : null}
       {dialog === "words" ? (
         <Modal title={roomGroup ? "Mots du groupe" : "Tes mots"} onClosed={closeDialog} variant="sheet">
@@ -333,6 +339,7 @@ export function GameScreen() {
               group={hintGroup}
               revealing={game.revealingHint}
               onReveal={game.revealHint}
+              noAudio={game.noHintAudio}
               inSheet
             />
           )}
@@ -541,6 +548,7 @@ export function GameScreen() {
             group={hintGroup}
             revealing={game.revealingHint}
             onReveal={game.revealHint}
+            noAudio={game.noHintAudio}
           />
         ) : null}
       </aside>

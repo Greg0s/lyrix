@@ -88,7 +88,17 @@ export interface RoundHints {
   used: HintId[];
   /** The text of each hint revealed, and of every hint once the round is won. Nothing else. */
   values: Partial<Record<HintId, string>>;
+  /**
+   * Once the extract hint is revealed (src/game/hints.ts, AUDIO_HINT): the
+   * token its few seconds are asked for by (`GET /api/hint-audio/<audio>`,
+   * worker/src/hintAudio.ts). Absent until then, won or not: it is no
+   * value of the song's, only where to listen.
+   */
+  audio?: string;
 }
+
+/** A hint the player may ask for: one of the three, or the song's extract (AUDIO_HINT). */
+export type HintChoice = HintId | "audio";
 
 /** What POST /api/round/hint answers: a hint changes no lyrics, only the state and the hints. */
 export interface HintAnswer {

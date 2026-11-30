@@ -91,7 +91,8 @@ export function LegalNotice({ onClose, contact = CONTACT_EMAIL }: LegalNoticePro
           </p>
           <p>
             Les pochettes d'album et les extraits de 30&nbsp;secondes, proposés une fois la chanson trouvée, appartiennent
-            à leurs ayants droit. Le serveur du jeu les obtient de <a href="https://www.deezer.com">Deezer</a> (les
+            à leurs ayants droit, comme les 5&nbsp;premières secondes de ces extraits, proposées en indice après
+            250&nbsp;essais. Le serveur du jeu les obtient de <a href="https://www.deezer.com">Deezer</a> (les
             pochettes, de l'éditeur pour les rares chansons que Deezer n'a pas) et te les envoie lui-même&nbsp;: ton
             navigateur ne contacte jamais Deezer. Un extrait ne se lance que si tu appuies dessus.
           </p>

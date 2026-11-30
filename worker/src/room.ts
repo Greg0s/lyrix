@@ -24,18 +24,19 @@ import {
   type RoomSnapshot,
 } from "../../src/game/room";
 import { dayStart, isPlayableDay, utcDay } from "../../src/game/daily";
-import { canReveal, isHintId } from "../../src/game/hints";
+import { AUDIO_HINT, canReveal, canRevealAudio, isHintChoice } from "../../src/game/hints";
+import { hintAudioRefusal } from "./hintAudio";
 import { buildTitleView, isVictory, songGuessKey } from "../../src/game/mask";
 import { baseKey } from "../../src/game/normalize";
 import { revealedPercent } from "../../src/game/progress";
-import type { HintId, RoundView, Song } from "../../src/game/types";
+import type { HintChoice, HintId, RoundView, Song } from "../../src/game/types";
+import { hintValues } from "./songFacts";
 import {
   buildRoundView,
   evaluateGuess,
   MAX_WORD_LENGTH,
   NO_HINT_PROGRESS,
   parseGuessWord,
-  roundHints,
   unknownWordBody,
   type RoundEnv,
 } from "./round";
@@ -242,7 +243,13 @@ function foundKeys(round: RoundRecord): Set<string> {
 
 /** The room's hint progress: every guess of the group counts, and a hint anyone revealed is everyone's. */
 function hintProgress(round: RoundRecord): HintProgress {
-  return { tried: round.guesses.length, used: (round.hints ?? []).map((hint) => hint.id) };
+  const used: HintId[] = [];
+  let audio = false;
+  for (const { id } of round.hints ?? []) {
+    if (id === AUDIO_HINT) audio = true;
+    else used.push(id);
+  }
+  return { tried: round.guesses.length, used, ...(audio ? { audio } : {}) };
 }
 
 /** Both progresses at once: the larger guess count, and every hint either revealed. */
@@ -250,7 +257,8 @@ function mergedProgress(a: HintProgress, b: HintProgress): HintProgress {
   const used: HintId[] = [...a.used];
   for (const id of b.used) if (!used.includes(id)) used.push(id);
   const tried = Math.max(a.tried, b.tried);
-  return { tried, used, ...mergedMissed(tried, a.missed, b.missed) };
+  const audio = a.audio || b.audio ? { audio: true } : {};
+  return { tried, used, ...audio, ...mergedMissed(tried, a.missed, b.missed) };
 }
 
 function json(body: unknown, status: number): Response {
@@ -583,7 +591,7 @@ export class Room {
     const room = await this.#load();
     const member = room && typeof token === "string" ? room.members.find((m) => m.token === token) : undefined;
     if (!room || !member) return json({ error: "not a member of a live room" }, 404);
-    if (!isHintId(hint)) return json({ error: "hint must be one of the song's hints" }, 400);
+    if (!isHintChoice(hint)) return json({ error: "hint must be one of the song's hints" }, 400);
     if (day !== undefined && day !== roomDay(room)) return json({ error: "the room has moved to another day" }, 409);
 
     let loaded: { round: RoundRecord; song: Song };
@@ -593,14 +601,24 @@ export class Room {
       return json({ error: "the song is unavailable, try again" }, 503);
     }
     const { round, song } = loaded;
+    // Asked first, before the checks: nothing may be awaited between them and the write.
+    if (hint === AUDIO_HINT && !hintProgress(round).audio) {
+      const refused = await hintAudioRefusal(song.id, this.env);
+      if (refused) return refused;
+    }
     const progress = hintProgress(round);
-    if (!roundHints(song, progress, false)) return json({ error: "this song has no hints" }, 404);
+    if (!hintValues(song.id)) return json({ error: "this song has no hints" }, 404);
     // Once won, a member the round is veiled for is still looking for its title: their hints still count.
     if (isVictory(song, foundKeys(round)) && knowsAnswer(round, member.id)) {
       return json({ error: "the round is already won" }, 409);
     }
-    if (progress.used.includes(hint)) return json(await this.#roundOf(room, round, song, member.id), 200);
-    if (!canReveal(progress, hint)) return json({ error: "no hint is unlocked yet" }, 409);
+    const audio = hint === AUDIO_HINT;
+    if (audio ? progress.audio : progress.used.includes(hint)) {
+      return json(await this.#roundOf(room, round, song, member.id), 200);
+    }
+    if (audio ? !canRevealAudio({ tried: progress.tried, audio: false }) : !canReveal(progress, hint)) {
+      return json({ error: "no hint is unlocked yet" }, 409);
+    }
 
     // Nothing awaited between the checks above and this write: two members
     // picking at once can't both use up the same threshold.
@@ -853,7 +871,7 @@ export class Room {
     room: RoomRecord,
     round: RoundRecord,
     song: Song,
-    news: { latest?: string; latestHint?: HintId },
+    news: { latest?: string; latestHint?: HintChoice },
     except: (ws: RoomSocket) => boolean,
     view?: RoundView
   ): Promise<void> {

@@ -133,11 +133,16 @@ describe("hints in a round", () => {
     expect(again.hints?.tried).toBe(50);
   });
 
-  it("stop remembering misses once the last hint is unlocked", async () => {
+  it("stop remembering misses once the last hint, the extract, is unlocked", async () => {
     const { song } = await todaysRound();
-    const { body } = await post<GuessDelta>("/api/guess", { state: await stateAfter(song, 149), word: "xylophone", delta: true });
+    // Past the three's last threshold, a miss still counts once: the extract is still to come.
+    const before = await post<GuessDelta>("/api/guess", { state: await stateAfter(song, 160), word: "xylophone", delta: true });
+    const again = await post<GuessDelta>("/api/guess", { state: before.body.state, word: "xylophone", delta: true });
+    expect(again.body.hints?.tried).toBe(161);
+
+    const { body } = await post<GuessDelta>("/api/guess", { state: await stateAfter(song, 249), word: "xylophone", delta: true });
     const opened = await openState(body.state, env.STATE_SECRET);
-    expect(opened?.tried).toBe(150);
+    expect(opened?.tried).toBe(250);
     expect(opened?.missed).toBeUndefined();
   });
 

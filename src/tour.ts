@@ -55,7 +55,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     target: "hints",
     title: "Un coup de pouce",
-    body: "Tu bloques\u00a0? À 50, 100 et 150 essais, tu peux révéler un indice\u00a0: l'époque, le type d'artiste ou le style.",
+    body: "Tu bloques\u00a0? À 50, 100 et 150 essais, tu peux révéler un indice\u00a0: l'époque, le type d'artiste ou le style. À 250, quelques secondes de la chanson.",
     scroll: true,
   },
   {

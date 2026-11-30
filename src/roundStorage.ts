@@ -2,9 +2,14 @@ import type { TriedWord } from "./hooks/useGame";
 import type { ArchiveEntry } from "./game/archive";
 import { archiveDays, isDayKey, utcDay } from "./game/daily";
 import { revealedWords, wordCount } from "./game/delta";
-import { parseRoundHints } from "./game/hints";
+import { AUDIO_HINT, parseRoundHints } from "./game/hints";
 import { parseNearSlots } from "./game/slots";
 import type { DisplayToken, RoundHints, RoundView } from "./game/types";
+
+/** Every hint a round revealed, the extract included (AUDIO_HINT): what tells two tabs' rounds apart. */
+export function hintsTaken(hints: RoundHints): string[] {
+  return hints.audio !== undefined ? [...hints.used, AUDIO_HINT] : [...hints.used];
+}
 
 export type { ArchiveEntry };
 
@@ -309,7 +314,7 @@ export function loadSavedDay(
     const saved = readDay(storage, day);
     if (!saved) return null;
     const { state, triedWords } = saved;
-    const base: SavedDay = saved.hints ? { state, triedWords, hintsUsed: saved.hints.used } : { state, triedWords };
+    const base: SavedDay = saved.hints ? { state, triedWords, hintsUsed: hintsTaken(saved.hints) } : { state, triedWords };
     if (day !== utcDay(now)) return base;
     // Should the view's write have failed, or another tab have saved since,
     // the view must not stand for another state than the round carries on with.

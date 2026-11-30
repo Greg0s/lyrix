@@ -1,7 +1,7 @@
-import type { HintId } from "../game/types";
+import type { HintChoice } from "../game/types";
 
-/** Each hint's pictogram, drawn in the current colour: a calendar, a microphone, a note. */
-export function HintIcon({ id }: { id: HintId }) {
+/** Each hint's pictogram, drawn in the current colour: a calendar, a microphone, a note, a speaker for the extract. */
+export function HintIcon({ id }: { id: HintChoice }) {
   return (
     <svg
       width="16"
@@ -18,6 +18,11 @@ export function HintIcon({ id }: { id: HintId }) {
         <>
           <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
           <path d="M3.5 10h17M8 3v4M16 3v4" />
+        </>
+      ) : id === "audio" ? (
+        <>
+          <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+          <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" />
         </>
       ) : id === "artistType" ? (
         <>

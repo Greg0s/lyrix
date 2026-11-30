@@ -75,7 +75,7 @@ test("opens the words tried and the hints as sheets from the dock", async ({ pag
 
   if (round.hints) {
     await page.getByRole("button", { name: /^Indices :/ }).click();
-    await expect(page.getByRole("dialog", { name: "Indices" }).locator(".lyrix-hint")).toHaveCount(3);
+    await expect(page.getByRole("dialog", { name: "Indices" }).locator(".lyrix-hint")).toHaveCount(4);
   }
 });
 

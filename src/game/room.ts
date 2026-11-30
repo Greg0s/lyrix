@@ -1,7 +1,7 @@
 import { isDayKey, msUntilNextSong } from "./daily";
-import { isHintId } from "./hints";
+import { isHintChoice } from "./hints";
 import { parseNearSlots } from "./slots";
-import type { DisplayToken, HintId, NearSlot, RoundView } from "./types";
+import type { DisplayToken, HintChoice, NearSlot, RoundView } from "./types";
 
 /**
  * Rooms ("salons", issue #29): a group of players looking for the day's song
@@ -121,7 +121,8 @@ export interface RoomGuess {
  */
 /** A hint revealed in a room: for everyone, by whoever picked it. */
 export interface RoomHint {
-  id: HintId;
+  /** The extract (AUDIO_HINT) too: a build before it drops that entry, the round's own `hints` unchanged for it. */
+  id: HintChoice;
   by: RoomMember;
 }
 
@@ -161,7 +162,7 @@ export interface RoomRoundMessage extends RoomRound {
   /** The key of the guess this message announces; absent on a (re)connection. */
   latest?: string;
   /** The hint this message announces a member revealed. */
-  latestHint?: HintId;
+  latestHint?: HintChoice;
 }
 
 /**
@@ -462,7 +463,7 @@ export function parseRoomDaySummary(value: unknown): RoomDaySummary | null {
 }
 
 export function parseRoomHint(value: unknown): RoomHint | null {
-  if (!isRecord(value) || !isHintId(value.id)) return null;
+  if (!isRecord(value) || !isHintChoice(value.id)) return null;
   const by = parseRoomMember(value.by);
   return by ? { id: value.id, by } : null;
 }
@@ -508,7 +509,7 @@ export function parseRoomRoundMessage(value: unknown): RoomRoundMessage | null {
     type: "round",
     ...parsed,
     ...(typeof value.latest === "string" ? { latest: value.latest } : {}),
-    ...(isHintId(value.latestHint) ? { latestHint: value.latestHint } : {}),
+    ...(isHintChoice(value.latestHint) ? { latestHint: value.latestHint } : {}),
   };
 }
 

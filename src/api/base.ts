@@ -1,3 +1,4 @@
+import { NO_HINT_AUDIO } from "../game/hints";
 /**
  * Where the Worker answers. In production Pages and the Worker are on
  * different origins, so the build gets the Worker's absolute URL (see the
@@ -81,6 +82,19 @@ export class UnknownWordError extends ApiError {
     super("unknown word", 422);
     this.name = "UnknownWordError";
   }
+}
+
+/** A reveal of the extract hint refused because the song has none (NO_HINT_AUDIO): nothing was spent. */
+export class NoHintAudioError extends ApiError {
+  constructor() {
+    super("no extract", 404);
+    this.name = "NoHintAudioError";
+  }
+}
+
+/** Whether an error body is the Worker's "this song has no extract" (src/game/hints.ts). */
+export function isNoHintAudio(body: unknown): boolean {
+  return typeof body === "object" && body !== null && (body as Record<string, unknown>).code === NO_HINT_AUDIO;
 }
 
 /**
