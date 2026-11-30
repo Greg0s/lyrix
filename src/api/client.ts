@@ -1,6 +1,16 @@
-import type { GuessAnswer, HintAnswer, HintId, RoundView } from "../game/types";
+import type { GuessAnswer, HintAnswer, HintChoice, RoundView } from "../game/types";
 import { isUnknownWordAnswer } from "../game/unknownWord";
-import { API_BASE, ApiError, apiUrl, GUESS_TIMEOUT_MS, ROUND_LOAD_TIMEOUT_MS, UnknownWordError, withTimeout } from "./base";
+import {
+  API_BASE,
+  ApiError,
+  apiUrl,
+  GUESS_TIMEOUT_MS,
+  isNoHintAudio,
+  NoHintAudioError,
+  ROUND_LOAD_TIMEOUT_MS,
+  UnknownWordError,
+  withTimeout,
+} from "./base";
 
 interface ErrorBody {
   error: string;
@@ -14,6 +24,7 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     if (isUnknownWordAnswer(body)) throw new UnknownWordError(body.key);
+    if (isNoHintAudio(body)) throw new NoHintAudioError();
     throw new ApiError(isErrorBody(body) ? body.error : `request failed with status ${response.status}`, response.status);
   }
   return (await response.json()) as T;
@@ -55,7 +66,7 @@ export function resumeRound(states: readonly string[], day: string, signal?: Abo
  * it sealed, and its hints. Throws when the Worker refused it or couldn't be
  * asked in time (GUESS_TIMEOUT_MS).
  */
-export function revealHint(state: string, hint: HintId): Promise<HintAnswer> {
+export function revealHint(state: string, hint: HintChoice): Promise<HintAnswer> {
   return withTimeout(GUESS_TIMEOUT_MS, async (signal) => {
     const response = await fetch(`${API_BASE}/api/round/hint`, {
       method: "POST",

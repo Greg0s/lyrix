@@ -23,13 +23,14 @@ import {
 } from "../../../src/game/room";
 import type { DisplayToken, RoundView } from "../../../src/game/types";
 import app from "../../../worker/src/index";
-import { pickDailyEntry } from "../../../worker/src/catalog";
+import { DEV_STANDIN_SONG_ID, pickDailyEntry } from "../../../worker/src/catalog";
+import { resetCoverMemo } from "../../../worker/src/covers";
 import { Room, type RoomContext, type RoomSocket } from "../../../worker/src/room";
 import { FEMALE_SINGERS, MALE_SINGERS } from "../../../worker/src/singerNames";
 import type { EventsDataset } from "../../../worker/src/events";
 import type { RateLimiter, RoomNamespace } from "../../../worker/src/roomRoutes";
 import { resetSimilarityMemo } from "../../../worker/src/similarity";
-import { getSongById, resetSongMemo } from "../../../worker/src/songs";
+import { getSongById, resetSongMemo, type SongsKv } from "../../../worker/src/songs";
 import { sealState, openState } from "../../../worker/src/state";
 import { titleLeaks } from "./titleLeak";
 import { KNOWN_MISSES } from "./knownMisses";
@@ -192,6 +193,7 @@ let env: {
   ROOM_CREATE_LIMIT: FakeLimiter;
   ROOM_JOIN_LIMIT: FakeLimiter;
   EVENTS?: EventsDataset;
+  SONGS?: SongsKv;
 };
 
 beforeEach(() => {
@@ -200,6 +202,7 @@ beforeEach(() => {
   // LRCLIB has nothing: every room plays the dev stand-in (see above).
   vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
   resetSongMemo();
+  resetCoverMemo();
   rooms = new FakeRooms();
   env = {
     STATE_SECRET: "test-secret",
@@ -1542,6 +1545,57 @@ describe("a room's hints", () => {
     expect(answer?.hints?.map((hint) => [hint.id, hint.by.name])).toEqual([["era", "Camille"]]);
     expect(JSON.stringify(answer) + hostSocket.sent.join("")).not.toContain("novembre");
     expect((await connect(guest)).lastRound().hints?.map((hint) => hint.id)).toEqual(["era"]);
+  });
+});
+
+describe("a room's extract hint", () => {
+  async function revealIn(entry: RoomEntry, hint: unknown): Promise<Response> {
+    return post(`/api/rooms/${entry.room.code}/hint`, { token: entry.token, hint });
+  }
+
+  /** The stand-in song given a Deezer track, as the scheduled run would have kept one. */
+  function withTrack(): void {
+    const store = new Map([[`media:${DEV_STANDIN_SONG_ID}`, JSON.stringify({ deezer: { trackId: 42, albumId: 7 } })]]);
+    env.SONGS = {
+      get: async (key: string) => store.get(key) ?? null,
+      put: async (key: string, value: string) => {
+        store.set(key, value);
+      },
+    };
+  }
+
+  async function missIn(entry: RoomEntry, count: number): Promise<void> {
+    for (let index = 0; index < count; index += 1) await guessIn(entry, KNOWN_MISSES[index]);
+  }
+
+  it("unlocks at the group's 250th guess, for everyone, named apart from the three", async () => {
+    withTrack();
+    const host = await createRoom("Camille");
+    const hostSocket = await connect(host);
+    const guest = await joinRoom(host.room.code, "Léo");
+    await missIn(host, 249);
+    expect((await revealIn(guest, "audio")).status).toBe(409);
+    await guessIn(guest, KNOWN_MISSES[249]);
+
+    const response = await revealIn(guest, "audio");
+    expect(response.status).toBe(200);
+    const answer = parseRoomRoundAnswer(await response.json());
+    expect(answer?.round.hints).toMatchObject({ tried: 250, used: [] });
+    expect(typeof answer?.round.hints?.audio).toBe("string");
+    expect(answer?.hints?.map((hint) => [hint.id, hint.by.name])).toEqual([["audio", "Léo"]]);
+    expect(hostSocket.lastRound().latestHint).toBe("audio");
+    expect(hostSocket.lastRound().round.hints?.audio).toBe(answer?.round.hints?.audio);
+    // The three's thresholds are all still there to pick.
+    expect((await revealIn(host, "era")).status).toBe(200);
+  });
+
+  it("spends nothing on a song Deezer has no track of", async () => {
+    const host = await createRoom("Camille");
+    await missIn(host, 250);
+    const response = await revealIn(host, "audio");
+    expect(response.status).toBe(404);
+    expect(((await response.json()) as { code?: string }).code).toBe("NO_HINT_AUDIO");
+    expect((await connect(host)).lastRound().hints).toBeUndefined();
   });
 });
 

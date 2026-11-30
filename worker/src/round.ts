@@ -19,6 +19,7 @@ import { isKnownWord } from "./lexicon";
 import { hintFromTable, readSimilarityTable, type SimilarityEnv } from "./similarity";
 import { coverToken, hasCoverLookup } from "./covers";
 import { hintValues, songYear } from "./songFacts";
+import { hintAudioToken } from "./hintAudio";
 import type { SongsEnv } from "./songs";
 import { sealState, type HintProgress } from "./state";
 
@@ -75,12 +76,19 @@ export const NO_HINT_PROGRESS: HintProgress = { tried: 0, used: [] };
  * won, which the Worker decides from found words it sealed itself, like
  * `revealHint`. Undefined for a song with no hints (songFacts.ts).
  */
-export function roundHints(song: Song, progress: HintProgress, victory: boolean): RoundHints | undefined {
+export async function roundHints(
+  song: Song,
+  progress: HintProgress,
+  victory: boolean,
+  env: Pick<RoundEnv, "STATE_SECRET">
+): Promise<RoundHints | undefined> {
   const all = hintValues(song.id);
   if (!all) return undefined;
   const values: Partial<Record<HintId, string>> = {};
   for (const id of HINT_IDS) if (victory || progress.used.includes(id)) values[id] = all[id];
-  return { tried: progress.tried, used: [...progress.used], values };
+  // The extract's address, once revealed: only where to listen, never anything that names the song.
+  const audio = progress.audio ? { audio: await hintAudioToken(song.id, env.STATE_SECRET) } : {};
+  return { tried: progress.tried, used: [...progress.used], values, ...audio };
 }
 
 /** The round's state, sealed: its song, day, found words and hint progress. */
@@ -98,6 +106,7 @@ export function sealRound(
       day,
       tried: progress.tried,
       ...(progress.used.length > 0 ? { hints: [...progress.used] } : {}),
+      ...(progress.audio ? { audio: true as const } : {}),
       ...(progress.missed && progress.missed.length > 0 ? { missed: [...progress.missed] } : {}),
     },
     env.STATE_SECRET
@@ -118,7 +127,7 @@ export async function buildRoundView(
   const devReveal = devRevealOn(env);
   const victory = isVictory(song, foundSet);
   const state = await sealRound(song, foundSet, env, day, progress);
-  const hints = roundHints(song, progress, victory);
+  const hints = await roundHints(song, progress, victory, env);
   const year = victory ? songYear(song.id) : null;
   // A cover names its song: its address only ever rides along with a win.
   const cover = victory && hasCoverLookup(song.id) ? await coverToken(song.id, env.STATE_SECRET) : null;
@@ -183,7 +192,7 @@ export async function buildGuessDelta(
 ): Promise<GuessDelta> {
   const foundSet = new Set(foundKeys);
   const state = await sealRound(song, foundSet, env, day, progress);
-  const hints = roundHints(song, progress, false);
+  const hints = await roundHints(song, progress, false, env);
   const { wordTexts } = analyzeSong(song);
   const reveal: RevealedSlot[] = outcome.found
     ? revealedPositions(song, outcome.key).map((position) => ({ position, text: wordTexts[position] ?? "" }))

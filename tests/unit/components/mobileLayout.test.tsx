@@ -196,9 +196,9 @@ describe("the dock's shortcuts", () => {
 
   it("open the hints as a sheet, with every hint's row", async () => {
     await mountGame();
-    fireEvent.click(screen.getByRole("button", { name: "Indices : 0 sur 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Indices : 0 sur 4" }));
     const sheet = screen.getByRole("dialog", { name: "Indices" });
-    expect(within(sheet).getAllByText(/verrouillé/).length).toBe(3);
+    expect(within(sheet).getAllByText(/verrouillé/).length).toBe(4);
   });
 
   it("say when a hint is waiting to be picked", async () => {

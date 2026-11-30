@@ -55,7 +55,7 @@ async function cacheAudio(id: string, bytes: ArrayBuffer): Promise<void> {
 }
 
 /** A song's extract: from this datacenter's cache, then Deezer. Null when Deezer has none. */
-async function previewAudio(id: string, env: CoverEnv): Promise<ArrayBuffer | null> {
+export async function previewAudio(id: string, env: CoverEnv): Promise<ArrayBuffer | null> {
   const cached = await cachedAudio(id);
   if (cached) return cached;
   const media = await getSongMedia(id, env);
@@ -84,7 +84,7 @@ export function parseRange(header: string | null, size: number): { start: number
   return { start, end };
 }
 
-function audioResponse(bytes: ArrayBuffer, rangeHeader: string | null): Response {
+export function audioResponse(bytes: ArrayBuffer, rangeHeader: string | null): Response {
   const size = bytes.byteLength;
   const headers = new Headers({
     "Content-Type": "audio/mpeg",

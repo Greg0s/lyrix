@@ -1,5 +1,5 @@
 import { isDayKey } from "../../src/game/daily";
-import { HINT_THRESHOLDS, isHintId } from "../../src/game/hints";
+import { AUDIO_HINT_THRESHOLD, HINT_THRESHOLDS, isHintId } from "../../src/game/hints";
 import { baseKey } from "../../src/game/normalize";
 import type { HintId } from "../../src/game/types";
 
@@ -19,6 +19,8 @@ export interface StatePayload {
   tried?: number;
   /** The hints revealed, in the order chosen. Missing when none is, or from a state sealed before hints. */
   hints?: HintId[];
+  /** The extract hint is revealed (src/game/hints.ts, AUDIO_HINT). Missing until it is. */
+  audio?: true;
   /**
    * The words missed so far, as `missedMark`s, so the same word sent again
    * doesn't count towards a hint twice (found words are in `foundKeys`).
@@ -31,11 +33,13 @@ export interface StatePayload {
 export interface HintProgress {
   tried: number;
   used: readonly HintId[];
+  /** The extract hint is revealed. */
+  audio?: boolean;
   missed?: readonly string[];
 }
 
-/** The guess count past which no hint unlocks: what is missed is no longer kept. */
-export const LAST_HINT_THRESHOLD = Math.max(...HINT_THRESHOLDS);
+/** The guess count past which no hint unlocks, the extract's included: what is missed is no longer kept. */
+export const LAST_HINT_THRESHOLD = Math.max(...HINT_THRESHOLDS, AUDIO_HINT_THRESHOLD);
 
 /**
  * A missed word's mark in the state: a 32-bit FNV-1a hash of its key, so the
@@ -59,6 +63,7 @@ export function hintProgressOf(payload: StatePayload): HintProgress {
   return {
     tried: payload.tried ?? payload.foundKeys.length,
     used: payload.hints ?? [],
+    ...(payload.audio ? { audio: true } : {}),
     ...(payload.missed ? { missed: payload.missed } : {}),
   };
 }
@@ -79,8 +84,9 @@ export function progressAfterGuess(
   const alreadyFound = foundKeys.some((foundKey) => foundKey === key || baseKey(foundKey) === key);
   if (alreadyFound || missed.includes(mark)) return before;
   const tried = before.tried + 1;
-  if (tried >= LAST_HINT_THRESHOLD) return { tried, used: before.used };
-  return { tried, used: before.used, ...(found ? (before.missed ? { missed } : {}) : { missed: capped([...missed, mark]) }) };
+  const audio = before.audio ? { audio: true } : {};
+  if (tried >= LAST_HINT_THRESHOLD) return { tried, used: before.used, ...audio };
+  return { tried, used: before.used, ...audio, ...(found ? (before.missed ? { missed } : {}) : { missed: capped([...missed, mark]) }) };
 }
 
 /**
@@ -172,6 +178,7 @@ function isStatePayload(value: unknown): value is StatePayload {
       (Array.isArray(candidate.hints) &&
         candidate.hints.every(isHintId) &&
         new Set(candidate.hints).size === candidate.hints.length)) &&
+    (candidate.audio === undefined || candidate.audio === true) &&
     (candidate.missed === undefined ||
       (Array.isArray(candidate.missed) &&
         candidate.missed.length <= LAST_HINT_THRESHOLD &&

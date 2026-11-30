@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isSongUnavailable, isTransientFailure, UnknownWordError } from "../api/base";
+import { isSongUnavailable, isTransientFailure, NoHintAudioError, UnknownWordError } from "../api/base";
 import { fetchRound, resumeRound, revealHint as requestHint, submitGuess } from "../api/client";
 import { revealRoomAnswer, revealRoomHint, submitRoomGuess } from "../api/rooms";
 import { utcDay } from "../game/daily";
 import { applyReveal, isGuessDelta, revealedWords, withHints } from "../game/delta";
-import { availableHints, HINT_LABELS } from "../game/hints";
+import { AUDIO_HINT, hintLabel, NO_HINT_AUDIO_MESSAGE, waitingHints } from "../game/hints";
 import { baseKey, elidedGuessKey, guessKey } from "../game/normalize";
 import {
   memberName,
@@ -16,12 +16,13 @@ import {
   type RoomRoundMessage,
 } from "../game/room";
 import { parseNearSlots } from "../game/slots";
-import type { HintId, NearSlot, RoundHints, RoundView } from "../game/types";
+import type { HintChoice, NearSlot, RoundHints, RoundView } from "../game/types";
 import { isAnswerRevealed, loadSavedRoom, saveAnswerRevealed } from "../roomStorage";
 import { restorePrefetchedRound, takePrefetchedRound } from "../roundPrefetch";
 import {
   clearGroupSnapshot,
   flushSavedRound,
+  hintsTaken,
   loadGroupSnapshots,
   loadSavedDay,
   loadSavedRound,
@@ -183,7 +184,7 @@ function teammateNotice(guess: RoomGuess, you: string, seq: number, winning: boo
 
 /** Whether `after` makes a hint available that `before` didn't: the one moment the dock says so. */
 function hintUnlocked(before: RoundHints | undefined, after: RoundHints | undefined): boolean {
-  return after !== undefined && availableHints(after) > 0 && (before === undefined || availableHints(before) === 0);
+  return after !== undefined && waitingHints(after) > 0 && (before === undefined || waitingHints(before) === 0);
 }
 
 /** A guess made a hint available. The word it found, if any, stays highlighted in the lyrics. */
@@ -193,8 +194,15 @@ function unlockNotice(seq: number, group: boolean, foundKey?: string): Notice {
 }
 
 /** A hint just revealed, as the dock tells it: by the player ("Époque : Années 90") or by a teammate. */
-function revealNotice(id: HintId, hints: RoundHints | undefined, seq: number, by?: RoomMember, you?: string): Notice {
-  const label = HINT_LABELS[id];
+function revealNotice(id: HintChoice, hints: RoundHints | undefined, seq: number, by?: RoomMember, you?: string): Notice {
+  const label = hintLabel(id);
+  if (id === AUDIO_HINT) {
+    // Nothing to read out: the card holds the player.
+    if (by && you !== undefined) {
+      return { text: `${memberName(by, you)} a révélé l'extrait de la chanson : à écouter dans les indices.`, seq, by };
+    }
+    return { text: "L'extrait de la chanson est à écouter dans les indices.", seq };
+  }
   const value = hints?.values[id];
   if (by && you !== undefined) {
     const name = memberName(by, you);
@@ -221,6 +229,8 @@ interface GameState {
   songUnavailable: boolean;
   /** A hint is being revealed: nothing else is sent until it is, a guess included. */
   revealingHint: boolean;
+  /** The days (RoundView.day) whose song has no extract to give as a hint: the Worker said so (NO_HINT_AUDIO). */
+  noHintAudio: readonly string[];
   /**
    * Bumped when a guess of the player's own completes the title of the round
    * on screen, so the win is celebrated (TitleGuess, #42); never by a round
@@ -250,6 +260,7 @@ const initialState: GameState = {
   error: null,
   songUnavailable: false,
   revealingHint: false,
+  noHintAudio: [],
   celebration: 0,
   merging: false,
 };
@@ -272,6 +283,7 @@ function hydratedState(day: string | null): GameState | null {
     error: null,
     songUnavailable: false,
     revealingHint: false,
+    noHintAudio: [],
     celebration: 0,
     merging: false,
   };
@@ -720,7 +732,7 @@ export function useGame(day: string | null = null) {
    * one at a time. The dock then says what it was.
    */
   const revealHint = useCallback(
-    async (id: HintId) => {
+    async (id: HintChoice) => {
       const state = stateRef.current;
       const shared = roomShown(state) ? state.shared : null;
       const round = shared ? shared.round : state.round;
@@ -747,7 +759,18 @@ export function useGame(day: string | null = null) {
           saveRoundSoon(next, prev.triedWords);
           return { ...prev, round: next, revealingHint: false, notice: revealNotice(id, answer.hints, (prev.notice?.seq ?? 0) + 1) };
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof NoHintAudioError) {
+          // Nothing spent: the card says there is none, for this day's song.
+          const day = round.day;
+          setState((prev) => ({
+            ...prev,
+            revealingHint: false,
+            noHintAudio: prev.noHintAudio.includes(day) ? prev.noHintAudio : [...prev.noHintAudio, day],
+            notice: { text: NO_HINT_AUDIO_MESSAGE, seq: (prev.notice?.seq ?? 0) + 1 },
+          }));
+          return;
+        }
         setState((prev) => ({
           ...prev,
           revealingHint: false,
@@ -925,7 +948,7 @@ export function useGame(day: string | null = null) {
       if (current.shared !== null || current.loading || !ours || ours.day !== day) return;
       const theirs = loadSavedDay(day);
       if (!theirs || theirs.state === ours.state) return;
-      const mine = { words: current.triedWords, hints: ours.hints?.used ?? [] };
+      const mine = { words: current.triedWords, hints: ours.hints ? hintsTaken(ours.hints) : [] };
       const other = { words: theirs.triedWords, hints: theirs.hintsUsed ?? [] };
       if (!holdsMore(other, mine)) {
         if (holdsMore(mine, other)) saveRoundSoon(ours, current.triedWords);
@@ -975,6 +998,11 @@ export function useGame(day: string | null = null) {
     roomDays: state.shared?.days ?? NO_ROOM_DAYS,
     /** While the room's round is the one shown: who revealed each of its hints. */
     roomHints: shared ? shared.hints : NO_ROOM_HINTS,
+    /** The song on screen has no extract to give as a hint: the Worker said so when it was asked for. */
+    noHintAudio: (() => {
+      const shown = shared ? shared.round : state.round;
+      return shown != null && state.noHintAudio.includes(shown.day);
+    })(),
     revealHint,
     revealAnswer,
     setInputValue,

@@ -7,9 +7,17 @@ import {
   type RoomGuessResult,
   type RoomRound,
 } from "../game/room";
-import type { HintId } from "../game/types";
+import type { HintChoice } from "../game/types";
 import { isUnknownWordAnswer } from "../game/unknownWord";
-import { apiUrl, GUESS_TIMEOUT_MS, ROOM_ENTRY_TIMEOUT_MS, UnknownWordError, withTimeout } from "./base";
+import {
+  apiUrl,
+  GUESS_TIMEOUT_MS,
+  isNoHintAudio,
+  NoHintAudioError,
+  ROOM_ENTRY_TIMEOUT_MS,
+  UnknownWordError,
+  withTimeout,
+} from "./base";
 
 /** This page's tab, as its room tells its connections apart (see generateTabId). */
 const TAB_ID = generateTabId();
@@ -101,7 +109,7 @@ export function submitRoomGuess(code: string, token: string, word: string, day?:
  * it, which every other tab and member is sent over the socket. Throws when
  * it couldn't be revealed, in time included.
  */
-export function revealRoomHint(code: string, token: string, hint: HintId, day?: string): Promise<RoomRound> {
+export function revealRoomHint(code: string, token: string, hint: HintChoice, day?: string): Promise<RoomRound> {
   return withTimeout(GUESS_TIMEOUT_MS, async (signal) => {
     const response = await fetch(apiUrl(`/api/rooms/${encodeURIComponent(code)}/hint`), {
       method: "POST",
@@ -111,6 +119,7 @@ export function revealRoomHint(code: string, token: string, hint: HintId, day?: 
       signal,
     });
     const body: unknown = await response.json().catch(() => null);
+    if (!response.ok && isNoHintAudio(body)) throw new NoHintAudioError();
     const round = response.ok ? parseRoomRoundAnswer(body) : null;
     if (!round) throw new Error(`revealing the hint failed with status ${response.status}`);
     return round;

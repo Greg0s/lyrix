@@ -1,5 +1,5 @@
 import { memo, useMemo, type MouseEvent } from "react";
-import { hintCardText, HINT_IDS } from "../game/hints";
+import { hintCardText, revealedHintCount, TOTAL_HINTS } from "../game/hints";
 import type { RoundHints } from "../game/types";
 import { BulbIcon } from "./HintIcon";
 
@@ -71,11 +71,11 @@ export const DockShortcuts = memo(function DockShortcuts({
           onClick={onOpenHints}
           onMouseDown={keepInputFocus}
           data-tour="hints"
-          aria-label={`Indices : ${text.badge ?? `${hints.used.length} sur ${HINT_IDS.length}`}`}
+          aria-label={`Indices : ${text.badge ?? `${revealedHintCount(hints)} sur ${TOTAL_HINTS}`}`}
         >
           <BulbIcon />
           <span aria-hidden="true">
-            Indices <b>{text.badge ?? `${hints.used.length}/${HINT_IDS.length}`}</b>
+            Indices <b>{text.badge ?? `${revealedHintCount(hints)}/${TOTAL_HINTS}`}</b>
           </span>
         </button>
       ) : null}

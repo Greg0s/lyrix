@@ -1,8 +1,9 @@
 import { memo, useMemo } from "react";
 import { EVENTS, track } from "../analytics";
-import { hintCardText, hintRows } from "../game/hints";
+import { hintCardText, hintRows, NO_HINT_AUDIO_MESSAGE } from "../game/hints";
 import { memberName, type RoomHint } from "../game/room";
-import type { HintId, RoundHints } from "../game/types";
+import type { HintChoice, RoundHints } from "../game/types";
+import { HintAudio } from "./HintAudio";
 import { HintIcon, LockIcon } from "./HintIcon";
 import { playerStyle } from "./playerColor";
 
@@ -14,7 +15,9 @@ interface HintsCardProps {
   /** A hint is on its way: the buttons are inert until it lands. */
   revealing: boolean;
   /** Stable across renders (useGame), so the card skips rendering while the player types. */
-  onReveal: (id: HintId) => void;
+  onReveal: (id: HintChoice) => void;
+  /** The song has no extract to give as a hint (useGame's `noHintAudio`). */
+  noAudio?: boolean;
   /** In a sheet (below 880px, from the dock's "Indices"): the card's body alone, under the sheet's own title. */
   inSheet?: boolean;
 }
@@ -34,10 +37,11 @@ export const HintsCard = memo(function HintsCard({
   revealing,
   onReveal,
   inSheet = false,
+  noAudio = false,
 }: HintsCardProps) {
   const inRoom = group !== null;
-  const text = useMemo(() => hintCardText(hints, { victory, group: inRoom }), [hints, victory, inRoom]);
-  const rows = useMemo(() => hintRows(hints, victory), [hints, victory]);
+  const text = useMemo(() => hintCardText(hints, { victory, group: inRoom, noAudio }), [hints, victory, inRoom, noAudio]);
+  const rows = useMemo(() => hintRows(hints, victory, noAudio), [hints, victory, noAudio]);
   const meter = text.meter;
   const meterShare = meter ? Math.min(100, Math.round(((meter.now - meter.from) / (meter.to - meter.from)) * 100)) : 0;
 
@@ -67,6 +71,19 @@ export const HintsCard = memo(function HintsCard({
               </li>
             );
           }
+          if (row.kind === "missing") {
+            return (
+              <li key={row.id} className="lyrix-hint is-unused">
+                <span className="lyrix-hint-icon" aria-hidden="true">
+                  <HintIcon id={row.id} />
+                </span>
+                <span className="lyrix-hint-text">
+                  <span className="lyrix-hint-label">{row.label}</span>
+                  <span className="lyrix-hint-value">{NO_HINT_AUDIO_MESSAGE}</span>
+                </span>
+              </li>
+            );
+          }
           if (row.kind === "locked") {
             return (
               <li key={row.id} className="lyrix-hint is-locked">
@@ -86,7 +103,11 @@ export const HintsCard = memo(function HintsCard({
               </span>
               <span className="lyrix-hint-text">
                 <span className="lyrix-hint-label">{row.label}</span>
-                <span className="lyrix-hint-value">{row.value}</span>
+                {row.audio !== undefined ? (
+                  <HintAudio token={row.audio} />
+                ) : row.value !== undefined ? (
+                  <span className="lyrix-hint-value">{row.value}</span>
+                ) : null}
                 {by && group ? (
                   <span className="lyrix-hint-by">
                     <span className="lyrix-player-dot" style={playerStyle(by, group.you)} aria-hidden="true" />

@@ -1,12 +1,13 @@
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { dayStart, isDayKey, isPlayableDay, utcDay } from "../../src/game/daily";
-import { canReveal, isHintId } from "../../src/game/hints";
+import { AUDIO_HINT, canReveal, canRevealAudio, isHintChoice } from "../../src/game/hints";
 import type { GuessResult, HintAnswer, HintId } from "../../src/game/types";
 import { recordEvent, roundKind, type EventsEnv } from "./events";
 import { clientErrorRoutes } from "./clientError";
 import { coverRoutes, prepareCovers } from "./covers";
 import { previewRoutes } from "./preview";
+import { hintAudioRefusal, hintAudioRoutes } from "./hintAudio";
 import { freshRoundBody } from "./freshRound";
 import { prepareSongs } from "./prepare";
 import { isVictory } from "../../src/game/mask";
@@ -154,7 +155,8 @@ app.post("/api/round/resume", async (c) => {
   const used: HintId[] = [];
   for (const id of progresses.flatMap((progress) => progress.used)) if (!used.includes(id)) used.push(id);
   const tried = Math.max(...progresses.map((p) => p.tried));
-  const progress: HintProgress = { tried, used, ...mergedMissed(tried, ...progresses.map((p) => p.missed)) };
+  const audio = progresses.some((p) => p.audio) ? { audio: true } : {};
+  const progress: HintProgress = { tried, used, ...audio, ...mergedMissed(tried, ...progresses.map((p) => p.missed)) };
   return c.json(await buildRoundView(song, foundKeys, c.env, day, progress));
 });
 
@@ -246,7 +248,7 @@ app.post("/api/round/hint", async (c) => {
     return c.json({ error: "request body must be a JSON object" }, 400);
   }
   const { state, hint } = body as Record<string, unknown>;
-  if (typeof state !== "string" || !isHintId(hint)) {
+  if (typeof state !== "string" || !isHintChoice(hint)) {
     return c.json({ error: "state must be a round state and hint one of the song's hints" }, 400);
   }
 
@@ -264,26 +266,32 @@ app.post("/api/round/hint", async (c) => {
     return c.json({ error: "invalid or expired round state" }, 400);
   }
   const progress = hintProgressOf(payload);
-  const current = roundHints(song, progress, false);
+  const current = await roundHints(song, progress, false, c.env);
   if (!current) {
     return c.json({ error: "this song has no hints" }, 404);
   }
   if (isVictory(song, new Set(payload.foundKeys))) {
     return c.json({ error: "the round is already won" }, 409);
   }
-  if (progress.used.includes(hint)) {
+  if (hint === AUDIO_HINT ? progress.audio === true : progress.used.includes(hint)) {
     const answer: HintAnswer = { state, hints: current };
     return c.json(answer);
   }
-  if (!canReveal(progress, hint)) {
+  if (hint === AUDIO_HINT ? !canRevealAudio({ tried: progress.tried, audio: false }) : !canReveal(progress, hint)) {
     return c.json({ error: "no hint is unlocked yet" }, 409);
   }
-  const next: HintProgress = { ...progress, used: [...progress.used, hint] };
+  // A song Deezer has no extract of never spends the player's hint on nothing.
+  if (hint === AUDIO_HINT) {
+    const refused = await hintAudioRefusal(song.id, c.env);
+    if (refused) return refused;
+  }
+  const next: HintProgress =
+    hint === AUDIO_HINT ? { ...progress, audio: true } : { ...progress, used: [...progress.used, hint] };
   const { day } = payload;
   recordEvent(c.env, "hint", { mode: "solo", kind: roundKind(day, utcDay()), hint, tries: progress.tried });
   const answer: HintAnswer = {
     state: await sealRound(song, payload.foundKeys, c.env, day, next),
-    hints: roundHints(song, next, false) ?? current,
+    hints: (await roundHints(song, next, false, c.env)) ?? current,
   };
   return c.json(answer);
 });
@@ -296,6 +304,9 @@ app.route("/api/client-error", clientErrorRoutes);
 
 // A won round's album cover (RoundView.cover), served by the Worker itself.
 app.route("/api/cover", coverRoutes);
+
+// A revealed extract hint's few seconds, cut from that same extract.
+app.route("/api/hint-audio", hintAudioRoutes);
 
 // A won round's 30-second extract, fetched from Deezer and served by the Worker itself.
 app.route("/api/preview", previewRoutes);
