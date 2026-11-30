@@ -40,12 +40,13 @@ test.describe("on a laptop screen, shorter than the side column", () => {
 });
 
 test.describe("on a screen tall enough for the side column", () => {
-  // Still shorter than the song, so the page scrolls.
-  test.use({ viewport: { width: 1920, height: 1000 } });
+  // Full HD, still shorter than the song, so the page scrolls (1000px high
+  // before the hints card had the extract's row: the column outgrew it).
+  test.use({ viewport: { width: 1920, height: 1080 } });
 
   test("keeps it stuck under the header", async ({ page }) => {
     const aside = await sideColumn(page);
-    expect((await aside.box()).bottom).toBeLessThanOrEqual(1000);
+    expect((await aside.box()).bottom).toBeLessThanOrEqual(1080);
 
     await aside.scrollTo(60);
     expect((await aside.box()).top).toBe(96);
