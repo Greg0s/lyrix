@@ -122,6 +122,40 @@ const DECEMBER_2026: readonly CatalogEntry[] = [
   { id: "allumer-le-feu", artist: "Johnny Hallyday", title: "Allumer le feu" },
 ];
 
+const JANUARY_2027: readonly CatalogEntry[] = [
+  { id: "ville-de-lumiere", artist: "Gold", title: "Ville de lumière" },
+  { id: "quelquun-ma-dit", artist: "Carla Bruni", title: "Quelqu'un m'a dit" },
+  { id: "laisse-beton", artist: "Renaud", title: "Laisse béton" },
+  { id: "formidable", artist: "Stromae", title: "Formidable" },
+  { id: "la-maladie-damour", artist: "Michel Sardou", title: "La Maladie d'amour" },
+  { id: "marcia-baila", artist: "Les Rita Mitsouko", title: "Marcia Baila" },
+  { id: "le-lundi-au-soleil", artist: "Claude François", title: "Le Lundi au soleil" },
+  { id: "la-foule", artist: "Édith Piaf", title: "La Foule" },
+  { id: "desole", artist: "Sexion d'Assaut", title: "Désolé" },
+  { id: "il-jouait-du-piano-debout", artist: "France Gall", title: "Il jouait du piano debout" },
+  { id: "ca-plane-pour-moi", artist: "Plastic Bertrand", title: "Ça plane pour moi" },
+  { id: "je-laime-a-mourir", artist: "Francis Cabrel", title: "Je l'aime à mourir" },
+  { id: "tu-moublieras", artist: "Larusso", title: "Tu m'oublieras" },
+  { id: "les-sunlights-des-tropiques", artist: "Gilbert Montagné", title: "Les Sunlights des tropiques" },
+  { id: "vertige-de-lamour", artist: "Alain Bashung", title: "Vertige de l'amour" },
+  { id: "tous-les-garcons-et-les-filles", artist: "Françoise Hardy", title: "Tous les garçons et les filles" },
+  { id: "laisse-pas-trainer-ton-fils", artist: "Suprême NTM", title: "Laisse pas traîner ton fils" },
+  { id: "mon-mec-a-moi", artist: "Patricia Kaas", title: "Mon mec à moi" },
+  { id: "allo-maman-bobo", artist: "Alain Souchon", title: "Allô maman bobo" },
+  { id: "seul", artist: "Garou", title: "Seul" },
+  { id: "antisocial", artist: "Trust", title: "Antisocial" },
+  { id: "la-ballade-des-gens-heureux", artist: "Gérard Lenorman", title: "La Ballade des gens heureux" },
+  { id: "sapes-comme-jamais", artist: "Maître Gims", title: "Sapés comme jamais" },
+  { id: "quand-on-na-que-lamour", artist: "Jacques Brel", title: "Quand on n'a que l'amour" },
+  { id: "le-paradis-blanc", artist: "Michel Berger", title: "Le Paradis blanc" },
+  { id: "jeune-et-con", artist: "Saez", title: "Jeune et con" },
+  { id: "les-betises", artist: "Sabine Paturel", title: "Les Bêtises" },
+  { id: "ma-liberte-de-penser", artist: "Florent Pagny", title: "Ma liberté de penser" },
+  { id: "belle-ile-en-mer-marie-galante", artist: "Laurent Voulzy", title: "Belle-Île-en-Mer, Marie-Galante" },
+  { id: "mon-vieux", artist: "Daniel Guichard", title: "Mon vieux" },
+  { id: "je-te-promets", artist: "Johnny Hallyday", title: "Je te promets" },
+];
+
 /**
  * Which list plays when, keyed by UTC month (YYYY-MM), in order and with no
  * month missing from the first one on. The archives replay any of the last 30
@@ -131,6 +165,7 @@ export const months: Readonly<Record<string, readonly CatalogEntry[]>> = {
   "2026-10": OCTOBER_2026,
   "2026-11": NOVEMBER_2026,
   "2026-12": DECEMBER_2026,
+  "2027-01": JANUARY_2027,
 };
 
 /**
