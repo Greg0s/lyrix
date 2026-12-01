@@ -50,7 +50,7 @@ export const TourInvite = memo(function TourInvite({ onStart, onSkip }: TourInvi
           Première fois sur Lyrix&nbsp;?
         </h2>
         <p className="lyrix-invite-body" id={bodyId}>
-          Je te fais faire le tour de l'écran en une minute&nbsp;: où chercher, quoi taper, comment lire les indices.
+          Le tour de l'écran en une minute&nbsp;: où chercher, quoi taper, comment lire les indices.
         </p>
         <div className="lyrix-invite-actions">
           <button

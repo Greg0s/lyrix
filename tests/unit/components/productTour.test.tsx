@@ -113,6 +113,14 @@ describe("a first visit's invitation to the tour", () => {
     expect(isTourSeen()).toBe(true);
   });
 
+  it("never makes the site speak as a person", async () => {
+    await mountGame();
+    const region = screen.getByRole("region", { name: /Première fois/ });
+    const description = document.getElementById(region.getAttribute("aria-describedby") ?? "");
+    expect(description?.textContent).toMatch(/^Le tour de l'écran en une minute/);
+    expect(description?.textContent).not.toMatch(/\b(je|j'|me|m')\b/i);
+  });
+
   it("slides out once answered, and only then gives way", async () => {
     stubReducedMotion(false);
     await mountGame();
