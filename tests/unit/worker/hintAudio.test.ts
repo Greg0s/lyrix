@@ -123,7 +123,7 @@ beforeEach(() => {
       if (deezer.down) return new Response("", { status: 503 });
       if (url.href.startsWith("https://api.deezer.com/search")) {
         const query = url.searchParams.get("q") ?? "";
-        const entry = catalog.find((candidate) => query.includes(candidate.artist)) ?? catalog[0];
+        const entry = catalog.find((candidate) => query === `${candidate.artist} ${candidate.title}`) ?? catalog[0];
         const artist = deezer.noTrack ? "Quelqu'un d'autre" : entry?.artist;
         const data = [{ id: 42, title: entry?.title, artist: { name: artist }, album: { id: 7, cover_medium: null } }];
         return Response.json({ data, total: data.length });
