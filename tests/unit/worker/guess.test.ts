@@ -492,7 +492,7 @@ describe("POST /api/guess", () => {
     const missed = await guess(round.state, "xylophone");
     const { status, body } = await guess(missed.body.state, "Azertyuiop");
     expect(status).toBe(422);
-    expect(body).toEqual({ error: "Je ne connais pas le mot « Azertyuiop ».", code: "unknown-word", key: "azertyuiop" });
+    expect(body).toEqual({ error: "Mot « Azertyuiop » inconnu.", code: "unknown-word", key: "azertyuiop" });
     // The next word goes on from the state before it, as if it had never been typed.
     const next = await guess(missed.body.state, "betterave");
     expect((await openState(next.body.state, env.STATE_SECRET))?.tried).toBe(2);

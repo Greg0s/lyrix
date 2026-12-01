@@ -22,7 +22,7 @@ describe("submitGuess", () => {
 });
 
 describe("a word the Worker doesn't know", () => {
-  const unknown = { error: "Je ne connais pas le mot « Azerty ».", code: "unknown-word", key: "azerty" };
+  const unknown = { error: "Mot « Azerty » inconnu.", code: "unknown-word", key: "azerty" };
 
   it("is an UnknownWordError carrying its key, solo and in a room alike", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(unknown), { status: 422 })));

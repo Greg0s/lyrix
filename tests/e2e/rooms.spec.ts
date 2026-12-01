@@ -306,7 +306,7 @@ test("plays the day's round together: every find and every miss reaches the whol
   await expect(feedback(guest)).toHaveText("« TROMBONE » a déjà été proposé.");
   // A word the game doesn't know is nobody's try: told to who typed it, sent to nobody else.
   await guess(guest, "trombonne");
-  await expect(feedback(guest)).toHaveText("Je ne connais pas le mot « trombonne ».");
+  await expect(feedback(guest)).toHaveText("Mot « trombonne » inconnu.");
   await expect(feedback(host)).toHaveText("« trombone » n’y est pas.");
 
   for (const word of titleWords) await guess(host, word);

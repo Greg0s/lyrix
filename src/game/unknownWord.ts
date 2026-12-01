@@ -18,7 +18,7 @@ export interface UnknownWordAnswer {
 
 /** What the player is told about a word the game doesn't know, as they typed it. */
 export function unknownWordMessage(word: string): string {
-  return `Je ne connais pas le mot « ${word} ».`;
+  return `Mot « ${word} » inconnu.`;
 }
 
 export function isUnknownWordAnswer(value: unknown): value is UnknownWordAnswer {

@@ -640,7 +640,7 @@ describe("the room's round (#30)", () => {
     const response = await post(`/api/rooms/${host.room.code}/guess`, { token: guest.token, word: "Gitarre" });
 
     expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({ error: "Je ne connais pas le mot « Gitarre ».", code: "unknown-word", key: "gitarre" });
+    expect(await response.json()).toEqual({ error: "Mot « Gitarre » inconnu.", code: "unknown-word", key: "gitarre" });
     expect(hostSocket.sent).toHaveLength(heardBefore);
     const next = await guessIn(guest, "violon");
     expect(next.guesses.map((guess) => guess.key)).toEqual(["violon", "guitare"]);

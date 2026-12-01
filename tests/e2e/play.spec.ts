@@ -96,7 +96,7 @@ test("refuses a word the game doesn't know, without counting it as a try", async
 
   await input.fill("azertyuiop");
   await input.press("Enter");
-  await expect(page.getByText("Je ne connais pas le mot « azertyuiop ».")).toBeVisible();
+  await expect(page.getByText("Mot « azertyuiop » inconnu.")).toBeVisible();
   await expect(page.locator('[data-stat="tried"]')).toHaveText("0 essai");
 
   await input.fill("xylophone");

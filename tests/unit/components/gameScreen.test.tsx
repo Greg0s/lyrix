@@ -921,7 +921,7 @@ describe("feedback on a guess", () => {
     fireEvent.change(input, { target: { value: "Azerty" } });
     fireEvent.submit(input);
 
-    await waitFor(() => expect(screen.getByText("Je ne connais pas le mot « Azerty ».")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Mot « Azerty » inconnu.")).toBeTruthy());
     expect((input as HTMLInputElement).value).toBe("");
     expect((input.parentElement as HTMLElement).className).toMatch(/is-shake-/);
     expect(document.querySelector('[data-stat="tried"]')?.textContent).toBe("0 essai");
