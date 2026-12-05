@@ -1,0 +1,14 @@
+# Gradle and Android Studio output
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+
+# Signing keys and their passwords never enter the repository (android/README.md)
+*.jks
+*.keystore
+*.aab
+*.apk
+key.properties

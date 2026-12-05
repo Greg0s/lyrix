@@ -50,9 +50,14 @@ export function captureInstallPrompt(win: Window = window): void {
   });
 }
 
-/** Whether this page was opened as the installed app. */
+/**
+ * Whether this page was opened as the installed app: from the home screen, or
+ * inside the Play Store's app (android/, a Trusted Web Activity), which opens
+ * the site with an android-app:// referrer.
+ */
 export function isStandalone(win: Window = window): boolean {
   if (win.matchMedia?.("(display-mode: standalone)").matches) return true;
+  if (win.document?.referrer.startsWith("android-app://")) return true;
   // Safari on iOS says so on navigator alone.
   return (win.navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
