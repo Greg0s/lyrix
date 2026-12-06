@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { formatCountdown, msUntilNextSong } from "../game/daily";
 
 /**
  * Time left until tomorrow's song, shown once the round is won. It ticks every
  * second on its own local state, so only this line re-renders, never the lyrics.
  */
-export function NextSongCountdown() {
+export function NextSongCountdown(): ReactElement | null {
   // Fixed at mount: the song the player just solved is today's, and it only
   // changes once, at the next UTC midnight.
   const [deadline] = useState(() => Date.now() + msUntilNextSong(Date.now()));

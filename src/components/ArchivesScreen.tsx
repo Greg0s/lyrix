@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import { archiveOverview, withGroupDays, type ArchiveEntry } from "../game/archive";
 import { flushSavedRound, loadArchive } from "../roundStorage";
 import { TODAY, type Route } from "../routes";
@@ -18,7 +18,7 @@ interface ArchivesScreenProps {
  * what this browser saved (loadArchive), with no network call: nothing of a
  * song the player hasn't found ever reaches this screen.
  */
-export function ArchivesScreen({ onNavigate, group }: ArchivesScreenProps) {
+export function ArchivesScreen({ onNavigate, group }: ArchivesScreenProps): ReactElement {
   // Read once, as the screen opens: a guess still waiting to be written
   // (saveRoundSoon) goes first, so today's cover shows where the player is.
   const [own] = useState(() => {

@@ -1,5 +1,6 @@
+import type { ReactElement } from "react";
 /** A calendar page: the archives' mark, on the header button and the links back to them. */
-export function CalendarIcon({ size = 18 }: { size?: number }) {
+export function CalendarIcon({ size = 18 }: { size?: number }): ReactElement {
   return (
     <svg
       width={size}

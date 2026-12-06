@@ -1,10 +1,11 @@
+import type { ReactElement } from "react";
 /**
  * A question mark in a ring: the rules' mark on the header button. Drawn in one
  * colour, the text's own, like the header's other icons: a filled disc with a
  * glyph cut out of it came out as a plain white disc in Samsung Internet, whose
  * dark mode recolours the glyph and leaves the disc light (docs/LEARNINGS.md).
  */
-export function HelpIcon({ size = 18 }: { size?: number }) {
+export function HelpIcon({ size = 18 }: { size?: number }): ReactElement {
   return (
     <svg
       width={size}

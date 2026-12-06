@@ -6,7 +6,7 @@ import { utcDay } from "../game/daily";
 import { applyReveal, isGuessDelta, revealedWords, withHints } from "../game/delta";
 import { NO_HINT_AUDIO_MESSAGE } from "../game/hints";
 import { baseKey, elidedGuessKey, guessKey } from "../game/normalize";
-import { memberName, type RoomRoundMessage } from "../game/room";
+import { memberName, type RoomDaySummary, type RoomHint, type RoomMember, type RoomRoundMessage } from "../game/room";
 import { parseNearSlots } from "../game/slots";
 import type { HintChoice, RoundView } from "../game/types";
 import { loadSavedRoom, saveAnswerRevealed } from "../roomStorage";
@@ -41,12 +41,45 @@ import {
 } from "./gameState";
 import { fetchDay, isAbort, SONG_RETRY_DELAYS_MS } from "./roundLoading";
 
+/** What useGame gives the screen: the round on screen and what the player can do with it. */
+export interface Game extends Omit<GameState, "noHintAudio"> {
+  /** The room's round when it is the one shown, else the solo one. */
+  round: RoundView | null;
+  triedWords: TriedWord[];
+  /** A guess is on its way, or the round on screen is about to be replaced: the dock waits. */
+  submitting: boolean;
+  inRoom: boolean;
+  /** True while the room's round is the one shown and played. */
+  playingRoom: boolean;
+  /** Who found the song for the group, while its answer is hidden from this player; null otherwise. */
+  aloneAfter: RoomMember | null;
+  /** The day the player's room plays, once it has said so; null out of a room. */
+  roomDay: string | null;
+  /** Whether the player asked for the answer the group found on the room's day. */
+  roomRevealed: boolean;
+  /** Every day the player's room played, for the group's collection. */
+  roomDays: RoomDaySummary[];
+  /** While the room's round is the one shown: who revealed each of its hints. */
+  roomHints: RoomHint[];
+  /** The song on screen has no extract to give as a hint: the Worker said so when it was asked for. */
+  noHintAudio: boolean;
+  revealHint: (id: HintChoice) => Promise<void>;
+  revealAnswer: () => void;
+  setInputValue: (value: string) => void;
+  submit: () => Promise<void>;
+  loadRound: () => Promise<void>;
+  /** Puts a line in the dock's feedback (a room event); cleared by the next guess's outcome. */
+  announce: (text: string) => void;
+  setRoomSession: (session: RoomSession | null) => void;
+  receiveRoomRound: (message: RoomRoundMessage) => void;
+}
+
 /**
  * The game, on today's song (`day` null) or on a day of the archives. In a
  * room, the room's round takes today's place (#30); a day of the archives is
  * always played alone, and the room carries on meanwhile.
  */
-export function useGame(day: string | null = null) {
+export function useGame(day: string | null = null): Game {
   const [state, setState] = useState<GameState>(() => hydratedState(day) ?? { ...initialState, day });
   // Aborts any load a newer one supersedes (React StrictMode's double-invoked
   // mount effect, a retry fired while a load is still in flight, or the
@@ -590,24 +623,16 @@ export function useGame(day: string | null = null) {
   const winner = state.shared ? groupWinner(state.shared) : null;
   return {
     ...state,
-    /** A guess is on its way, or the round on screen is about to be replaced: the dock waits. */
     submitting: state.submitting || syncing(state),
     round: shared ? shared.round : state.round,
     triedWords: shared ? shared.triedWords : state.triedWords,
     inRoom: state.shared !== null,
-    /** True while the room's round is the one shown and played. */
     playingRoom: shared !== null,
-    /** Who found the song for the group, while its answer is hidden from this player; null otherwise. */
     aloneAfter: answerHidden(state.shared) && onRoomDay(state) ? winner : null,
-    /** The day the player's room plays, once it has said so; null out of a room. */
     roomDay: state.shared?.round?.day ?? null,
-    /** Whether the player asked for the answer the group found on the room's day. */
     roomRevealed: state.shared?.revealed ?? false,
-    /** Every day the player's room played, for the group's collection. */
     roomDays: state.shared?.days ?? NO_ROOM_DAYS,
-    /** While the room's round is the one shown: who revealed each of its hints. */
     roomHints: shared ? shared.hints : NO_ROOM_HINTS,
-    /** The song on screen has no extract to give as a hint: the Worker said so when it was asked for. */
     noHintAudio: (() => {
       const shown = shared ? shared.round : state.round;
       return shown != null && state.noHintAudio.includes(shown.day);

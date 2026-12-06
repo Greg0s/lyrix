@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { dayStart } from "../game/daily";
 import { CONTACT_EMAIL, HOST, LEGAL_UPDATED } from "../legal";
 import { browserRefusesTracking, isStatsOptedOut, setStatsOptedOut } from "../stats";
@@ -45,7 +45,7 @@ function StatsOptOut() {
  * must stay true of the code: a change to what the game keeps, sends or
  * loads changes this page in the same commit (src/legal.ts).
  */
-export function LegalNotice({ onClose, contact = CONTACT_EMAIL }: LegalNoticeProps) {
+export function LegalNotice({ onClose, contact = CONTACT_EMAIL }: LegalNoticeProps): ReactElement {
   return (
     <main className="lyrix-legal-page">
       <article className="lyrix-card lyrix-legal">

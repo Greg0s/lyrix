@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type RefObject } from "react";
 
 const BLANK = ".token-blank";
 
@@ -31,7 +31,14 @@ function target(key: string, index: number, count: number): number | null {
  * The effect has no dependency list on purpose: its owner is memo()'d, so it
  * runs exactly when the bars inside may have changed, i.e. after a guess.
  */
-export function useRovingBlanks<T extends HTMLElement>() {
+/** What useRovingBlanks hands its container: the ref to attach, and its focus and key handlers. */
+export interface RovingBlanks<T extends HTMLElement> {
+  ref: RefObject<T | null>;
+  onFocus: (event: FocusEvent<T>) => void;
+  onKeyDown: (event: KeyboardEvent<T>) => void;
+}
+
+export function useRovingBlanks<T extends HTMLElement>(): RovingBlanks<T> {
   const ref = useRef<T>(null);
   const stop = useRef<HTMLElement | null>(null);
 

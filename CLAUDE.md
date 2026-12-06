@@ -43,6 +43,7 @@ The UI follows the "Lyrix v3" mockup, in a light and a dark theme: sticky header
 
 - `strict: true` for both the frontend and the Worker (`tsconfig.json`, `worker/tsconfig.json`).
 - Never use `any`. If a type is genuinely unknown (an external API response), use `unknown` and narrow it, or write a proper interface — including for LRCLIB responses. Enforced by `@typescript-eslint/no-explicit-any` as a lint error, and `npm test` runs the linter.
+- Every exported function in `src/` and `worker/src/` states its return type (`@typescript-eslint/explicit-module-boundary-types`): a component returns `ReactElement` (`| null` when it may render nothing), a hook returns a named interface (`Game`, `RoomControls`), so a module's contract reads from its signatures.
 
 ## Language Policy
 

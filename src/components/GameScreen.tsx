@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { daysToFind, groupEntry, nextDayToFind, type ArchiveEntry } from "../game/archive";
 import { revealedPercent } from "../game/progress";
 import { parseInvitePath } from "../game/room";
@@ -73,7 +73,7 @@ function isPhoneLayout(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia(SWIPE_MEDIA).matches;
 }
 
-export function GameScreen() {
+export function GameScreen(): ReactElement | null {
   // `day`: the round played, null for today's song (see useRoute's gameDay).
   const { route, gameDay: day, navigate, navigateTab } = useRoute();
   // On a phone, a sideways swipe moves to the tab beside the one shown, as a tap on it does.

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { capitalize, longDayLabel } from "../game/frenchDates";
 import { EVENTS, track } from "../analytics";
 import { ChevronIcon } from "./ChevronIcon";
@@ -23,7 +24,7 @@ export function VictoryFoot({
   nextDay,
   onOpenArchives,
   onPlayDay,
-}: VictoryFootProps) {
+}: VictoryFootProps): ReactElement | null {
   if (archiveDay === null) {
     if (daysLeft === 0) return null;
     return (

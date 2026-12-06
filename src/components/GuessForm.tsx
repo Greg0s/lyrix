@@ -1,4 +1,4 @@
-import type { CSSProperties, FormEvent, MouseEvent, ReactNode, RefObject } from "react";
+import type { CSSProperties, FormEvent, MouseEvent, ReactElement, ReactNode, RefObject } from "react";
 import { BulbIcon } from "./HintIcon";
 
 export interface GuessFeedback {
@@ -46,7 +46,7 @@ export function GuessForm({
   inputRef,
   placeholder,
   shortcuts,
-}: GuessFormProps) {
+}: GuessFormProps): ReactElement {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!submitting) onSubmit();

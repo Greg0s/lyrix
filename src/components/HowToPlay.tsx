@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { FAQ, RULES_SUMMARY } from "../rules";
 import { EVENTS, track } from "../analytics";
 import { nearStyle } from "./heatStyle";
@@ -23,7 +24,7 @@ const SAMPLE_GUESSES: readonly { word: string; score: number }[] = [
 ];
 
 /** The rules, a page of their own (/comment-jouer), opened from the header's "Comment jouer" button. */
-export function HowToPlay({ onClose, onReplayTour }: HowToPlayProps) {
+export function HowToPlay({ onClose, onReplayTour }: HowToPlayProps): ReactElement {
   return (
     <main className="lyrix-help-page">
       {/* Below 880px only: the header has no room for the theme's button there. */}

@@ -1,4 +1,4 @@
-import { memo, useEffect, useState, type PointerEvent } from "react";
+import { memo, useEffect, useState, type PointerEvent, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { graphemes, memberName, type RoomMember } from "../game/room";
 import type { RoomView } from "../hooks/useRoom";
@@ -15,7 +15,7 @@ interface PlayerAvatarProps {
 }
 
 /** A round badge with the player's initial, in the player's colour. Decorative: the name sits next to it. */
-export function PlayerAvatar({ member, you }: PlayerAvatarProps) {
+export function PlayerAvatar({ member, you }: PlayerAvatarProps): ReactElement {
   return (
     <span className="lyrix-avatar" style={playerStyle(member, you)} aria-hidden="true">
       {initial(memberName(member, you))}

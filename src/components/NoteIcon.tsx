@@ -1,5 +1,6 @@
+import type { ReactElement } from "react";
 /** A pair of quavers: the round's mark, on the tab bar's "Jouer". */
-export function NoteIcon() {
+export function NoteIcon(): ReactElement {
   return (
     <svg
       width="18"
