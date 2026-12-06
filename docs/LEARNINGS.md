@@ -688,3 +688,9 @@ CI failed "the room's page… creates a room and stays on it" (`rooms.test.tsx`)
 ## 2026-12-01 — A Deezer mock that picked the song by its artist alone
 
 - **`hintAudio.test.ts` failed from 1 December on, with no code change.** Its Deezer mock answered a search with the first catalog song whose artist the query named. December 1st plays Jean-Jacques Goldman's "Quand la musique est bonne", and November listed his "Envole-moi" first: the mock answered with that title, `covers.ts` matched no track, and the extract hint was refused with a 404. The mock now picks the entry whose `artist title` is the query itself. A test that runs on today's song meets a different one every day: a fixture keyed on part of a song is a failure waiting for the right date.
+
+## 2026-12-06 — SEO pass: a noindex page canonical at the home page, and a masked h1
+
+- **A noindex page must not name a listed page as its canonical.** A day of the archives (`/archives/<day>`) was the SPA fallback's index.html, canonical at the home page, while `_headers` sent it `noindex`; the invite page did the same in its HTML. Canonical asks a search engine to fold the page into the one it names, and the noindex may follow it there. A day is now rewritten to the archives' page (canonical `/archives`, itself noindex, `ARCHIVE_DAY_PAGE`), the invite page has no canonical link (`unlistedPages.test.ts`, `invitePage.test.ts`).
+- **The rendered home page's only h1 was the masked title**, whose text is each bar's screen-reader label: "mot caché, 1 lettre, mot caché, 5 lettres…" is what Google read as the page's heading once it ran the app. The round now has a visually hidden h1 naming the game, and the title is an h2 (`gameScreen.test.tsx`).
+- **Pages serves everything `max-age=0, must-revalidate` by default**, hashed bundles included: `/assets/*` is now `immutable` (`serviceWorker.test.ts` checks every built asset's name carries a hash).
