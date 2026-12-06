@@ -5,6 +5,7 @@ import {
   duplicateCatalogIds,
   failureAdvice,
   formatAudit,
+  shortSongAdvice,
   summarizeAudits,
   type CatalogAudit,
 } from "./lib/catalogAudit";
@@ -83,8 +84,14 @@ async function main(): Promise<void> {
 
   console.log(`checking ${entries.length} catalog ${entries.length === 1 ? "entry" : "entries"} against LRCLIB…`);
   const audits = await audit(entries, delayMs);
-  const { resolved, failed, warned } = summarizeAudits(audits);
-  console.log(`\n${resolved} resolved, ${failed} unresolved, ${warned} with warnings`);
+  const { resolved, failed, warned, tooShort } = summarizeAudits(audits);
+  console.log(`\n${resolved} resolved, ${failed} unresolved, ${tooShort} too short, ${warned} with warnings`);
+
+  const shortAdvice = shortSongAdvice(audits);
+  if (shortAdvice) {
+    console.log(shortAdvice);
+    process.exitCode = 1;
+  }
 
   const advice = failureAdvice(audits);
   if (advice) {
