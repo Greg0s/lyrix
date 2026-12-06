@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { proximityTier, sortByProximity } from "../game/similarity";
-import type { TriedWord } from "../hooks/useGame";
+import type { TriedWord } from "../hooks/gameTypes";
 import { heatStyle } from "./heatStyle";
 import { playerStyle } from "./playerColor";
 

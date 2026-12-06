@@ -17,7 +17,7 @@ import {
   type RoomMember,
   type RoomRoundMessage,
 } from "../game/room";
-import type { RoomSession } from "./useGame";
+import type { RoomSession } from "./gameTypes";
 import { clearSavedRoom, loadSavedRoom, saveRoom } from "../roomStorage";
 
 /** The room the player is in, as the interface draws it. */

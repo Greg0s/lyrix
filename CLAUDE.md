@@ -249,6 +249,10 @@ Full pipeline, commands, scoring rules and model licensing: **`docs/SIMILARITY.m
     useGame.ts              # round/guess state machine; hydrates from roundStorage before network;
                             # in a room, plays the room's round instead (fed by useRoom, #30);
                             # `celebration`: a guess of the player's own just completed the title (#42)
+    gameTypes.ts, gameState.ts  # what useGame shows (tried words, feedback, notices); its state and the pure
+                                # questions asked of it (which round is on screen, merging word lists)
+    sharedRound.ts, gameNotices.ts  # a room's round as useGame keeps it; the dock's lines about teammates and hints
+    roundLoading.ts           # loading a day's round: saved state resumed, prefetch, the song-unavailable retry
     useRovingBlanks.ts       # one tab stop per title/lyrics, arrow keys move between bars (#33)
     useSwipeTabs.ts           # below 880px, a sideways swipe moves to the tab beside (passive touch listeners)
     useSheetDrag.ts           # below 880px, a sheet pulled down by its grip closes (written to the DOM, no state)
