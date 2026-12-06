@@ -20,7 +20,7 @@ const submitGuess = vi.hoisted(() => vi.fn());
 vi.mock("../../../src/api/client", () => ({ fetchRound, resumeRound, submitGuess }));
 
 const { GameScreen } = await import("../../../src/components/GameScreen");
-const { SONG_RETRY_DELAYS_MS, SONG_UNAVAILABLE_MESSAGE } = await import("../../../src/hooks/useGame");
+const { SONG_RETRY_DELAYS_MS, SONG_UNAVAILABLE_MESSAGE } = await import("../../../src/hooks/roundLoading");
 const { ARCHIVES, HOME_TITLE, routeTitle } = await import("../../../src/routes");
 
 const NOW = new Date("2026-10-20T10:00:00Z");
