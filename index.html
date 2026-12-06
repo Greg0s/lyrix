@@ -126,12 +126,15 @@
     <!--
       The fonts are the site's own (src/styles/fonts.css), never Google
       Fonts': a font from Google's servers hands each visitor's IP address
-      to Google (tests/unit/ci/fonts.test.ts). Their latin subsets, which
-      every page uses, are asked for as soon as the HTML is parsed instead of
-      once the stylesheet has arrived and the page laid out.
+      to Google (tests/unit/ci/fonts.test.ts). The text font's latin subset,
+      which every line of the game is set in, is asked for as soon as the
+      HTML is parsed instead of once the stylesheet has arrived and the page
+      laid out. Not the display font's (Bricolage Grotesque, 77 kB, the
+      titles'): preloaded, it took a phone's bandwidth from the game's script,
+      and the lyrics showed about 0.2 s later. Asked for by the loading screen,
+      it is there by the time the game renders.
     -->
     <link rel="preload" href="/src/assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/src/assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <!--

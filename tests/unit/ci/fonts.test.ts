@@ -68,6 +68,31 @@ describe("web fonts", () => {
     expect(imports[0]).toBe("fonts");
   });
 
+  it("take a character both subsets cover from latin, the one every page loads", () => {
+    // For a character two faces of a family cover, the browser tries the face
+    // declared last first. With latin-ext last, the wordmark's dotless "ı"
+    // (U+0131, in both ranges) had every page download Bricolage Grotesque's
+    // latin-ext file, 31 kB nothing else on the page needed.
+    const ranges = (body: string) =>
+      (/unicode-range:([^;]+);/.exec(body)?.[1] ?? "").split(",").map((range) => {
+        const [from, to = from] = range.trim().replace(/^U\+/, "").split("-");
+        return [parseInt(from, 16), parseInt(to, 16)] as const;
+      });
+    const covers = (body: string, code: number) => ranges(body).some(([from, to]) => from <= code && code <= to);
+    const families = new Set(faces.map((face) => face.family));
+    for (const family of families) {
+      const own = faces.filter((face) => face.family === family);
+      const latin = own.findIndex((face) => face.file?.endsWith("-latin.woff2"));
+      expect(latin).toBeGreaterThanOrEqual(0);
+      expect(covers(own[latin].body, 0x131)).toBe(true);
+      for (let code = 0; code <= 0xffff; code++) {
+        if (!covers(own[latin].body, code)) continue;
+        const last = own.filter((face) => covers(face.body, code)).at(-1);
+        expect([family, code.toString(16), last?.file]).toEqual([family, code.toString(16), own[latin].file]);
+      }
+    }
+  });
+
   it("start downloading with the HTML, and the download is the one the stylesheet uses", () => {
     const preloads = [...html.matchAll(/<link rel="preload"[^>]*>/g)].map(([tag]) => tag);
     expect(preloads.length).toBeGreaterThan(0);
@@ -79,5 +104,10 @@ describe("web fonts", () => {
       // A font is always fetched in CORS mode: a preload without it is a second download.
       expect(tag).toMatch(/\scrossorigin(\s|\/|>)/);
     }
+  });
+
+  it("preload only the text font: the display font's 77 kB would hold up the game's script on a phone", () => {
+    const preloaded = [...html.matchAll(/<link rel="preload"[^>]*href="\/([^"]+)"/g)].map(([, href]) => href);
+    expect(preloaded).toEqual(["src/assets/fonts/figtree-latin.woff2"]);
   });
 });

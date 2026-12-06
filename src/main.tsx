@@ -1,6 +1,3 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { App } from "./App";
 import { startErrorReports } from "./errorReport";
 import { captureInstallPrompt } from "./install";
 import { registerServiceWorker } from "./pwa";
@@ -25,10 +22,12 @@ if (!rootElement) {
   throw new Error("Root element not found");
 }
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+// React DOM and the game are a chunk of their own (mount.tsx), most of the
+// page's script: in one bundle, today's round was only asked for once all of
+// it had been downloaded and run, and on a phone the lyrics waited for both
+// one after the other. This entry is small, so the round's request now leaves
+// while that chunk is still downloading (index.html preloads it alongside:
+// scripts/lib/appChunkPreload.ts), and the two arrive together.
+void import("./mount").then(({ mount }) => mount(rootElement));
 
 if (import.meta.env.PROD) registerServiceWorker();
