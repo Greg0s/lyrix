@@ -85,6 +85,18 @@ export function roundRoute(day: string | null, today: string): Route {
 export const HOME_TITLE = "Lyrix – Le jeu de la chanson du jour";
 
 /**
+ * The round's page heading (an h1 read by screen readers and search engines,
+ * not drawn: the song's title, still hidden, is shown under it). Today's is
+ * the one index.html's text carries before the app runs
+ * (tests/unit/components/gameScreen.test.tsx).
+ */
+export const ROUND_HEADING = "Lyrix, le jeu de la chanson du jour";
+
+export function roundHeading(day: string | null): string {
+  return day === null ? ROUND_HEADING : `Lyrix, la chanson du ${longDayLabel(day)}`;
+}
+
+/**
  * The tab's title on each screen, which is also what a bookmark or a search
  * result shows. A day of the archives is named by its date alone: its song
  * stays unnamed until found. The rules' matches the page the build serves at
