@@ -14,4 +14,5 @@
 - [La chanson du jour](https://lyrix.mintymoon.app/) : le jeu
 - [Comment jouer](https://lyrix.mintymoon.app/comment-jouer) : les règles et les questions fréquentes
 - [Archives](https://lyrix.mintymoon.app/archives) : les 30 derniers jours
+- [Jouer à plusieurs](https://lyrix.mintymoon.app/jouer-a-plusieurs) : créer un salon ou en rejoindre un
 - [Mentions légales et confidentialité](https://lyrix.mintymoon.app/mentions-legales)
