@@ -42,8 +42,10 @@ export function invitePageHtml(indexHtml: string): string {
   html = setMeta(html, "og:image:height", String(INVITE_IMAGE.height));
   html = setMeta(html, "og:image:alt", INVITE_PAGE.imageAlt);
   // One page per room code, each gone by midnight: nothing for a search engine
-  // to list. The canonical link still names the home page, and the game's
-  // structured data stays the home page's alone.
+  // to list, and the game's structured data stays the home page's alone. No
+  // canonical link either: one naming the home page on a noindex page asks a
+  // search engine to treat them as one, and it may carry the noindex over to
+  // the home page.
   html = replaceOnce(
     html,
     /\s*<script type="application\/ld\+json">.*?<\/script>/s,
@@ -52,8 +54,8 @@ export function invitePageHtml(indexHtml: string): string {
   );
   html = replaceOnce(
     html,
-    /(<link rel="canonical"[^>]*>)/,
-    `$1\n    <meta name="robots" content="noindex" />`,
+    /<link rel="canonical"[^>]*>/,
+    `<meta name="robots" content="noindex" />`,
     "canonical link"
   );
   return html;
