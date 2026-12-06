@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { build } from "vite";
 import { describe, expect, it } from "vitest";
-import { NOINDEX, UNLISTED_PAGES, unlistedPageFile, unlistedPageHeading, unlistedPageHtml, unlistedPageUrl } from "../../../scripts/lib/unlistedPages";
+import { ARCHIVE_DAY_PAGE, archiveDayPageHtml, NOINDEX, UNLISTED_PAGES, unlistedPageFile, unlistedPageHeading, unlistedPageHtml, unlistedPageUrl } from "../../../scripts/lib/unlistedPages";
 import { ARCHIVES, LEGAL, ROOM, routePath, routeTitle } from "../../../src/routes";
 
 /**
@@ -71,4 +73,46 @@ describe("the pages kept out of search results", () => {
     const headers = readFileSync(new URL("public/_headers", root), "utf8");
     expect(headers).toMatch(/^\/archives\/\*\r?\n {2}X-Robots-Tag: noindex\r?$/m);
   });
+
+  // Pages serves the same build at the project's pages.dev addresses: only the
+  // real domain may be listed.
+  it("keeps the project's pages.dev copies out with a header", () => {
+    const headers = readFileSync(new URL("public/_headers", root), "utf8");
+    expect(headers).toMatch(/^https:\/\/:project\.pages\.dev\/\*\r?\n {2}X-Robots-Tag: noindex\r?$/m);
+    expect(headers).toMatch(/^https:\/\/:version\.:project\.pages\.dev\/\*\r?\n {2}X-Robots-Tag: noindex\r?$/m);
+  });
+});
+
+// A day of the archives used to be the SPA fallback's index.html: noindex by
+// header, yet canonical at the home page, which could carry the noindex over
+// to it.
+describe("a day of the archives", () => {
+  const html = archiveDayPageHtml(indexHtml);
+
+  it("is the archives' page: canonical at /archives, never the home page, and noindex", () => {
+    expect(html.match(/<link rel="canonical"[^>]*>/g)).toEqual([`<link rel="canonical" href="${SITE}archives" />`]);
+    expect(meta(html, "robots")).toBe(NOINDEX);
+    expect(html).not.toContain("application/ld+json");
+  });
+
+  it("is what Cloudflare Pages answers every day's address with, keeping the address", () => {
+    const rules = readFileSync(new URL("public/_redirects", root), "utf8")
+      .split(/\r?\n/)
+      .filter((line) => line.trim() && !line.startsWith("#"))
+      .map((line) => line.trim().split(/\s+/));
+    expect(rules).toContainEqual(["/archives/:day", ARCHIVE_DAY_PAGE.rewriteTo, "200"]);
+    expect(ARCHIVE_DAY_PAGE.file).toBe(`${ARCHIVE_DAY_PAGE.rewriteTo.slice(1)}index.html`);
+  });
+
+  it("is emitted by the build, from the built index.html", async () => {
+    const result = await build({ root: fileURLToPath(root), logLevel: "silent", build: { write: false } });
+    if (Array.isArray(result) || !("output" in result)) throw new Error("expected a single, unwatched build");
+    const files = new Map(result.output.map((file) => [file.fileName, file]));
+    const built = files.get("index.html");
+    const day = files.get(ARCHIVE_DAY_PAGE.file);
+    if (built?.type !== "asset" || day?.type !== "asset") throw new Error("expected index.html and the day's page");
+    expect(day.source).toBe(archiveDayPageHtml(String(built.source)));
+    // Absolute paths, so the bundled app loads under /archives/<day>.
+    expect(String(day.source)).toMatch(/<script type="module" crossorigin src="\/assets\/[^"]+\.js">/);
+  }, 60_000);
 });

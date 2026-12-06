@@ -4,6 +4,7 @@ import { useRovingBlanks } from "../hooks/useRovingBlanks";
 import { triesLabel } from "../game/archive";
 import { utcDay } from "../game/daily";
 import { longDayLabel } from "../game/frenchDates";
+import { roundHeading } from "../routes";
 import type { SlotToken } from "../game/slots";
 import { Celebration } from "./Celebration";
 import { InstallOffer } from "./InstallOffer";
@@ -86,10 +87,17 @@ export const TitleGuess = memo(function TitleGuess({
     : undefined;
   return (
     <div className={`lyrix-title-block${celebration ? " is-celebrating" : ""}`} style={style} data-tour="title">
+      {/*
+        The round's page heading names the game: the song's title is still
+        hidden, so as the h1 it read "mot caché, 5 lettres…" to a search
+        engine rendering the page and to a screen reader listing headings
+        (tests/unit/components/gameScreen.test.tsx).
+      */}
+      <h1 className="sr-only">{roundHeading(archiveDay)}</h1>
       <p className="lyrix-eyebrow">Titre de chanson à deviner</p>
-      <h1 className="lyrix-title-line" ref={roving.ref} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
+      <h2 className="lyrix-title-line" ref={roving.ref} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
         <TokenRun tokens={titleTokens} lastFoundKey={lastFoundKey} rankWords={celebration > 0} />
-      </h1>
+      </h2>
 
       {victory ? (
         <div className="lyrix-victory">

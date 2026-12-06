@@ -4,9 +4,23 @@
 /sw.js
   Cache-Control: no-cache
 
-# A day of the archives (/archives/<day>) is answered by the SPA fallback,
-# index.html with the home page's canonical link: kept out of search results
-# like the archives' own page (scripts/lib/unlistedPages.ts), which says so
-# in its HTML.
+# A day of the archives (/archives/<day>) is answered with the archives' own
+# page (public/_redirects, scripts/lib/unlistedPages.ts), which says noindex
+# in its HTML: said here too, for any answer without it.
 /archives/*
+  X-Robots-Tag: noindex
+
+# Everything under /assets/ is named after its content's hash by Vite, so a
+# file at an address never changes: browsers keep it for a year without asking
+# again. Pages' default (max-age=0, must-revalidate) had every repeat visit
+# revalidate the app's script, styles and fonts before the game could show.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The project's own pages.dev addresses (production and each preview) serve
+# the same site as lyrix.mintymoon.app: kept out of search results, so the
+# only copy listed is the real domain's.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.:project.pages.dev/*
   X-Robots-Tag: noindex

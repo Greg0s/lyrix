@@ -107,7 +107,8 @@ describe("rich snippets", () => {
     const root = /<div id="root">(.*?)<\/div>/s.exec(html)?.[1] ?? "";
     expect(root).toMatch(/<h1 class="lyrix-static-title">[^<]*Lyrix[^<]*<\/h1>/);
     expect(root).toMatch(/chanson/);
-    expect(root).toContain('<a href="/comment-jouer">');
+    // Links to every page a crawler should know of, the room's included.
+    for (const path of ["/comment-jouer", "/archives", "/jouer-a-plusieurs"]) expect(root).toContain(`<a href="${path}">`);
     expect(root).toContain("<noscript>");
   });
 
@@ -135,7 +136,9 @@ describe("rich snippets", () => {
     expect(llms).toMatch(/^# Lyrix\r?\n\r?\n> \S/);
     const links = [...llms.matchAll(/\]\((https?:[^)]+)\)/g)].map((m) => m[1]);
     expect(links).toContain(SITE);
-    expect(links).toContain(`${SITE}comment-jouer`);
+    for (const path of ["comment-jouer", "archives", "jouer-a-plusieurs", "mentions-legales"]) {
+      expect(links).toContain(`${SITE}${path}`);
+    }
     for (const link of links) expect(link.startsWith(SITE)).toBe(true);
   });
 });

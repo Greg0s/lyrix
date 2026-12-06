@@ -81,6 +81,8 @@ describe("the built service worker", () => {
     const assets = [...files.keys()].filter((name) => name.startsWith("assets/")).map((name) => `/${name}`);
     expect(assets.length).toBeGreaterThan(0);
     expect(urls.sort()).toEqual(["/", ...assets, ...PRECACHED_PUBLIC_FILES.map((file) => `/${file}`)].sort());
+    // public/_headers serves /assets/* as immutable: only true while each file is named after its content.
+    for (const name of assets) expect(name).toMatch(/-[\w-]{8}\.\w+$/);
   }, 60_000);
 
   it("is never kept by a cache on its way from Pages", () => {
@@ -91,6 +93,14 @@ describe("the built service worker", () => {
     const at = rules.indexOf(SERVICE_WORKER_PATH);
     expect(at).toBeGreaterThanOrEqual(0);
     expect(rules[at + 1]).toMatch(/^\s+Cache-Control: no-cache$/);
+  });
+
+  it("keeps the build's hashed files for a year, and never the service worker", () => {
+    const rules = read("public/_headers").toString("utf8").split(/\r?\n/);
+    const at = rules.indexOf("/assets/*");
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(rules[at + 1]).toMatch(/^\s+Cache-Control: public, max-age=31536000, immutable$/);
+    expect(SERVICE_WORKER_PATH.startsWith("/assets/")).toBe(false);
   });
 });
 

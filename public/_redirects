@@ -2,3 +2,9 @@
 # answered with the invite page, the app under an invitation's link preview
 # (scripts/lib/invitePage.ts): a rewrite, so the address keeps its code.
 /salon/:code  /salon/  200
+
+# A day of the archives (/archives/<day>, src/routes.ts) is answered with the
+# archives' page (scripts/lib/unlistedPages.ts, ARCHIVE_DAY_PAGE): canonical
+# at /archives and noindex, where the SPA fallback's index.html named the home
+# page as its canonical. A rewrite, so the address keeps its day.
+/archives/:day  /archive-day/  200
