@@ -155,7 +155,8 @@ Full pipeline, commands, scoring rules and model licensing: **`docs/SIMILARITY.m
                           # llms.txt (the game summed up for language models);
                           # _redirects (Pages: invite links -> the invite page); _headers (sw.js no-cache, a day of the archives noindex)
 /src
-  main.tsx, App.tsx     # React entry point, top-level render of GameScreen
+  main.tsx               # entry: error reports, today's round asked for, visit, install prompt; then imports mount.tsx
+  mount.tsx, App.tsx     # React DOM and the game, a chunk of their own (index.html preloads it); top-level render of GameScreen
   routes.ts              # the screens' addresses: / (today), /archives, /archives/<day>, /comment-jouer,
                           # /jouer-a-plusieurs (the room's page), /mentions-legales; each screen's tab title (routeTitle)
   rules.ts               # the rules' page: its title, description and FAQ (also in its built HTML)
@@ -330,7 +331,8 @@ Full pipeline, commands, scoring rules and model licensing: **`docs/SIMILARITY.m
        favicon.ts, socialImage.ts, umami.ts (Vite plugin: Umami's script, production builds only), stats.ts (the stats script's queries and tables), canary.ts (the daily production checks), invitePage.ts (+ its Vite plugin),
        rulesPage.ts (Vite plugin: comment-jouer.html, the rules' title, canonical link and FAQPage),
        unlistedPages.ts (Vite plugin: mentions-legales.html and archives.html, own title, canonical link, noindex), htmlPage.ts (rewriting index.html's tags), apiPreconnect.ts (Vite plugin:
-       index.html preconnects to the API's origin in production), serviceWorker.ts (Vite plugin:
+       index.html preconnects to the API's origin in production), appChunkPreload.ts (Vite plugin: index.html
+       preloads the game's chunk, src/mount.tsx, alongside the entry), serviceWorker.ts (Vite plugin:
        /sw.js, bundled on its own as a classic script, with the build's file list), graphFixes.ts,
        graphSeed.ts
 /tests
