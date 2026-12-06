@@ -4,6 +4,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import { normalize } from "../game/normalize";
@@ -34,7 +35,7 @@ interface BlankProps {
 }
 
 /** What a screen reader says for a bar, in place of its masked text. */
-export function blankLabel(letters: number, extra?: string): string {
+function blankLabel(letters: number, extra?: string): string {
   const base = `mot caché, ${letters} lettre${letters === 1 ? "" : "s"}`;
   return extra ? `${base}, ${extra}` : base;
 }
@@ -119,7 +120,7 @@ export function WordToken({
   token,
   revealAll = false,
   lastFoundKey = null,
-}: WordTokenProps) {
+}: WordTokenProps): ReactElement {
   if (!token.isWord) return <span>{token.text}</span>;
   if (token.revealed) {
     const isLast =

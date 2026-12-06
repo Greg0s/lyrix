@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { RoomOutcome, RoomView } from "../hooks/useRoom";
 import { InRoom, RoomForms } from "./MultiplayerModal";
 
@@ -26,7 +27,7 @@ interface RoomScreenProps {
  * dialog closes on a join. Leaving stays here, on the forms. Opened from an
  * invite link to another room, the forms show, with its code typed in.
  */
-export function RoomScreen({ room, invite = null, onCreate, onJoin, onLeave, onPlay }: RoomScreenProps) {
+export function RoomScreen({ room, invite = null, onCreate, onJoin, onLeave, onPlay }: RoomScreenProps): ReactElement {
   const inRoom = room !== null && (invite === null || invite === room.code);
   return (
     <main className="lyrix-room-page">

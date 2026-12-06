@@ -24,6 +24,15 @@ export default tseslint.config(
     },
   },
   {
+    // An exported function states what it returns, so a reader (or an agent)
+    // knows a module's contract from its signatures alone, without inferring
+    // it from the body.
+    files: ["src/**/*.{ts,tsx}", "worker/src/**/*.ts"],
+    rules: {
+      "@typescript-eslint/explicit-module-boundary-types": "error",
+    },
+  },
+  {
     files: ["worker/**/*.ts", "tests/unit/worker/**/*.ts"],
     languageOptions: {
       globals: { ...globals.worker, ...globals.node },

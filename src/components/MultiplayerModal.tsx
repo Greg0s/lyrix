@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactElement } from "react";
 import { EVENTS, track } from "../analytics";
 import type { RoomFailure } from "../api/rooms";
 import {
@@ -63,7 +63,7 @@ interface FormError {
  * room keeps the dialog open on the new room; joining one closes it, and the
  * guess dock says whose room it was (see useRoom).
  */
-export function MultiplayerModal({ room, invite, tab = "join", onCreate, onJoin, onLeave, onClosed }: MultiplayerModalProps) {
+export function MultiplayerModal({ room, invite, tab = "join", onCreate, onJoin, onLeave, onClosed }: MultiplayerModalProps): ReactElement {
   // After a join the dialog closes; the form stays up while it animates out,
   // rather than flashing the in-room view on the way.
   const [joined, setJoined] = useState(false);
@@ -114,7 +114,7 @@ export interface RoomFormsProps {
 }
 
 /** "Rejoindre" / "Créer un salon": the dialog's, and the room's page's out of a room (RoomScreen). */
-export function RoomForms({ invite, initialTab, currentRoom, onCreate, onJoin, onJoined }: RoomFormsProps) {
+export function RoomForms({ invite, initialTab, currentRoom, onCreate, onJoin, onJoined }: RoomFormsProps): ReactElement | null {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [pseudo, setPseudo] = useState("");
   const [code, setCode] = useState(invite ?? "");
@@ -277,7 +277,7 @@ export interface InRoomProps {
 }
 
 /** The room the player is in: its code and invite link, who is there. The dialog's, and the room's page's. */
-export function InRoom({ room, onDone, onLeave }: InRoomProps) {
+export function InRoom({ room, onDone, onLeave }: InRoomProps): ReactElement {
   return (
     <div className="lyrix-mp">
       <div className="lyrix-room-code-block">

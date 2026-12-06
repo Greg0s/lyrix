@@ -34,6 +34,17 @@ export interface RoomView {
 
 export type RoomOutcome = { ok: true } | { ok: false; failure: RoomFailure };
 
+/** What useRoom gives its screen: the room the player is in, and what they can do with it. */
+export interface RoomControls {
+  /** The room the player is in; null out of one. */
+  view: RoomView | null;
+  create: (pseudo: string) => Promise<RoomOutcome>;
+  join: (roomCode: string, pseudo: string) => Promise<RoomOutcome>;
+  leave: () => void;
+  /** Takes the whole room to another day's song; only a failure is told (through `announce`). */
+  moveTo: (day: string) => void;
+}
+
 /** A room event as the dock's feedback line tells it. */
 function roomEventText(change: RoomEvent, you: string): string {
   const name = memberName(change.member, you);
@@ -89,7 +100,7 @@ export function useRoom(
   announce: (text: string) => void,
   onRound: (message: RoomRoundMessage) => void,
   onSession: (session: RoomSession | null) => void
-) {
+): RoomControls {
   const [entry, setEntry] = useState<RoomEntry | null>(() => loadSavedRoom());
   const [linkDown, setLinkDown] = useState(false);
   // Drops the live connection so that it reconnects, and gets the room as it

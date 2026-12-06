@@ -1,5 +1,6 @@
+import type { ReactElement } from "react";
 /** Safari's "Partager" button, as iOS draws it: a box with an arrow out of it. */
-export function ShareIcon() {
+export function ShareIcon(): ReactElement {
   return (
     <svg
       className="lyrix-install-icon"
@@ -21,7 +22,7 @@ export function ShareIcon() {
 }
 
 /** The icon of Safari's "Sur l'écran d'accueil": a plus in a rounded square. */
-export function AddToHomeIcon() {
+export function AddToHomeIcon(): ReactElement {
   return (
     <svg
       className="lyrix-install-icon"
@@ -41,7 +42,7 @@ export function AddToHomeIcon() {
 }
 
 /** How to install from Safari on iOS, which has no prompt to open: its two taps. */
-export function IosInstallSteps({ className = "" }: { className?: string }) {
+export function IosInstallSteps({ className = "" }: { className?: string }): ReactElement {
   return (
     <ol className={`lyrix-install-steps ${className}`.trim()}>
       <li>
