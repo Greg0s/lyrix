@@ -14,7 +14,8 @@ export interface CatalogEntry {
 //
 // The month after the current one must always be listed in full (pinned in
 // tests/unit/worker/catalog.test.ts, which fails from the 1st of a month until
-// the next one is written). Run `npm run catalog:check` on a new list.
+// the next one is written). Run `npm run catalog:check` on a new list: it
+// fails on a song under 60 words (SHORT_SONG_WORDS, scripts/lib/catalogAudit.ts).
 //
 // An id is a slug of the title. Never change or remove one that has been
 // played: a round in progress, or an archived one, names its song by id.

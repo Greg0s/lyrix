@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "../../../src/game/types";
-import { catalog, type CatalogEntry } from "../../../worker/src/catalog";
+import { catalog, months, SPARES, type CatalogEntry } from "../../../worker/src/catalog";
 import {
   auditEntry,
   auditSong,
+  CHOSEN_BEFORE_MINIMUM,
   duplicateCatalogIds,
   failureAdvice,
   formatAudit,
+  LAST_MONTH_BEFORE_MINIMUM,
   SHORT_SONG_WORDS,
+  shortSongAdvice,
   summarizeAudits,
   type CatalogAudit,
 } from "../../../scripts/lib/catalogAudit";
@@ -63,6 +66,54 @@ describe("auditSong", () => {
     const audit = auditSong(entry, { ...song(), sections: [{ label: "Couplet 1", lines: ["Une ligne bien courte"] }] });
     expect(audit.resolved).toBe(true);
     expect(audit.warnings[0]).toContain("excerpt");
+  });
+
+  it("only warns about a short song chosen before the minimum", () => {
+    expect(CHOSEN_BEFORE_MINIMUM.has(entry.id)).toBe(true);
+    const audit = auditSong(entry, { ...song(), sections: [{ label: "Couplet 1", lines: ["Une ligne bien courte"] }] });
+    expect(audit.tooShort).toBeUndefined();
+    expect(shortSongAdvice([audit])).toBeNull();
+  });
+});
+
+describe("the minimum length of a new song (#87)", () => {
+  const newEntry: CatalogEntry = { id: "une-chanson-pas-encore-choisie", artist: "Quelqu'un", title: "Une chanson" };
+  const words = (count: number): Song => ({
+    ...song(),
+    id: newEntry.id,
+    sections: [{ label: "Couplet 1", lines: [Array.from({ length: count }, () => "mot").join(" ")] }],
+  });
+
+  it("fails a new song under SHORT_SONG_WORDS", () => {
+    const audit = auditSong(newEntry, words(SHORT_SONG_WORDS - 1));
+    expect(audit.tooShort).toBe(true);
+    expect(formatAudit(audit)).toContain("SHORT");
+    expect(summarizeAudits([audit]).tooShort).toBe(1);
+    expect(shortSongAdvice([audit])).toContain(newEntry.id);
+  });
+
+  it("passes a new song at SHORT_SONG_WORDS", () => {
+    const audit = auditSong(newEntry, words(SHORT_SONG_WORDS));
+    expect(audit.tooShort).toBeUndefined();
+    expect(audit.warnings).toEqual([]);
+    expect(shortSongAdvice([audit])).toBeNull();
+  });
+
+  // A song already scheduled is never swapped for its length: the check must
+  // never reach back into a month chosen before it, nor exempt one after.
+  it("exempts every song scheduled up to the last month before it, and none after", () => {
+    for (const [month, entries] of Object.entries(months)) {
+      for (const scheduled of entries) {
+        expect(CHOSEN_BEFORE_MINIMUM.has(scheduled.id), `${month} ${scheduled.id}`).toBe(month <= LAST_MONTH_BEFORE_MINIMUM);
+      }
+    }
+  });
+
+  it("exempts no spare but those of the time", () => {
+    const scheduled = new Set(Object.values(months).flat().map((scheduledEntry) => scheduledEntry.id));
+    const exemptSpares = [...CHOSEN_BEFORE_MINIMUM].filter((id) => !scheduled.has(id));
+    expect(exemptSpares.sort()).toEqual(["la-seine", "le-temps-de-lamour", "tous-les-cris-les-sos"]);
+    expect(SPARES.map((spare) => spare.id)).toEqual(expect.arrayContaining(exemptSpares));
   });
 });
 
@@ -141,7 +192,7 @@ describe("formatAudit", () => {
 describe("summarizeAudits", () => {
   it("counts resolved, failed and warned entries", () => {
     const audits = [auditSong(entry, song()), auditSong(entry, song(["[Refrain]"])), auditSong(entry, null)];
-    expect(summarizeAudits(audits)).toEqual({ resolved: 2, failed: 1, warned: 1 });
+    expect(summarizeAudits(audits)).toEqual({ resolved: 2, failed: 1, warned: 1, tooShort: 0 });
   });
 });
 
