@@ -71,4 +71,12 @@ describe("the pages kept out of search results", () => {
     const headers = readFileSync(new URL("public/_headers", root), "utf8");
     expect(headers).toMatch(/^\/archives\/\*\r?\n {2}X-Robots-Tag: noindex\r?$/m);
   });
+
+  // Pages serves the same build at the project's pages.dev addresses: only the
+  // real domain may be listed.
+  it("keeps the project's pages.dev copies out with a header", () => {
+    const headers = readFileSync(new URL("public/_headers", root), "utf8");
+    expect(headers).toMatch(/^https:\/\/:project\.pages\.dev\/\*\r?\n {2}X-Robots-Tag: noindex\r?$/m);
+    expect(headers).toMatch(/^https:\/\/:version\.:project\.pages\.dev\/\*\r?\n {2}X-Robots-Tag: noindex\r?$/m);
+  });
 });
