@@ -24,7 +24,7 @@ interface FakeWindow {
 }
 
 /** A window with only what install.ts reads: events, display-mode, the navigator. */
-function fakeWindow({ ua = ANDROID_CHROME, touch = 5, standalone = false } = {}): FakeWindow {
+function fakeWindow({ ua = ANDROID_CHROME, touch = 5, standalone = false, referrer = "" } = {}): FakeWindow {
   const handlers = new Map<string, ((event: Event) => void)[]>();
   const win = {
     addEventListener(type: string, handler: (event: Event) => void) {
@@ -32,6 +32,7 @@ function fakeWindow({ ua = ANDROID_CHROME, touch = 5, standalone = false } = {})
     },
     matchMedia: (query: string) => ({ matches: standalone && query.includes("standalone") }),
     navigator: { userAgent: ua, maxTouchPoints: touch },
+    document: { referrer },
   } as unknown as Window;
   return {
     win,
@@ -73,6 +74,13 @@ describe("how Lyrix can be installed", () => {
 
   it("offers nothing once opened as the app", () => {
     expect(installMode(fakeWindow({ ua: IPHONE_SAFARI, standalone: true }).win)).toBe("installed");
+  });
+
+  it("offers nothing inside the Play Store's app, whatever its display mode says", () => {
+    const { win, fire } = fakeWindow({ referrer: "android-app://app.mintymoon.lyrix/" });
+    captureInstallPrompt(win);
+    fire("beforeinstallprompt", promptEvent("dismissed"));
+    expect(installMode(win)).toBe("installed");
   });
 
   it("keeps the browser's prompt for the player's click, and opens it once", async () => {
