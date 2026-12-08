@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LegalNotice } from "../../../src/components/LegalNotice";
+import { CONTACT_EMAIL } from "../../../src/legal";
 import { resetVisit, statsAllowed } from "../../../src/stats";
 
 beforeEach(() => {
@@ -37,6 +38,14 @@ describe("the legal notice's contact", () => {
     expect(text()).toContain("Pour le joindre : contact@lyrix.fr.");
     expect(text()).toContain("peut écrire à contact@lyrix.fr : elle sera retirée sans délai.");
     expect(text()).toContain("t'y opposer, en écrivant à contact@lyrix.fr. Sans compte");
+  });
+
+  it("is the developer's address by default: Google Play wants the privacy policy to name a point of contact", () => {
+    expect(CONTACT_EMAIL).toBe("mintymoon.app@gmail.com");
+    render(<LegalNotice onClose={() => {}} />);
+    expect(mailLinks().map((link) => link.getAttribute("href"))).toEqual(
+      Array(3).fill("mailto:mintymoon.app@gmail.com")
+    );
   });
 });
 
