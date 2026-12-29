@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { guessKey } from "../../../src/game/normalize";
 import { inLexicon, isKnownWord } from "../../../worker/src/lexicon";
+import { KNOWN_MISSES } from "./knownMisses";
 
 describe("inLexicon", () => {
   const small = "\nabricot\nbanane\ncerise\n";
@@ -28,6 +29,11 @@ describe("inLexicon", () => {
     }
   });
 
+  it("knows every word the tests miss with (knownMisses.ts)", () => {
+    expect(new Set(KNOWN_MISSES).size).toBe(KNOWN_MISSES.length);
+    expect(KNOWN_MISSES.filter((word) => !inLexicon(word))).toEqual([]);
+  });
+
   it("doesn't know what is no word", () => {
     for (const typed of ["azertyuiop", "xylophoneinexistant", "chantert", "zzqxw", "a b"]) {
       expect(inLexicon(guessKey(typed)), typed).toBe(false);
@@ -36,7 +42,7 @@ describe("inLexicon", () => {
 });
 
 describe("isKnownWord", () => {
-  const table = { scores: { pikachu: 12 } };
+  const table = { score: (key: string) => (key === "pikachu" ? 12 : undefined) };
 
   it("knows a number, a word of the lexicon, and a word the song's table scores", () => {
     expect(isKnownWord("2015", null)).toBe(true);

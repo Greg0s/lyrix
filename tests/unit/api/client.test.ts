@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, UnknownWordError } from "../../../src/api/base";
-import { submitGuess } from "../../../src/api/client";
-import { submitRoomGuess } from "../../../src/api/rooms";
+import { resumeRound, revealHint, submitGuess } from "../../../src/api/client";
+import {
+  createRoom,
+  joinRoom,
+  leaveRoom,
+  moveRoom,
+  revealRoomAnswer,
+  revealRoomHint,
+  submitRoomGuess,
+} from "../../../src/api/rooms";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -42,5 +50,36 @@ describe("a word the Worker doesn't know", () => {
     const error = await submitGuess("state-0", "Azerty").catch((caught: unknown) => caught);
     expect(error).not.toBeInstanceOf(UnknownWordError);
     expect(error).toBeInstanceOf(ApiError);
+  });
+});
+
+describe("every request to the Worker", () => {
+  // The Worker is on another origin: a JSON content type, or any header of our
+  // own, makes the browser ask permission first, a round trip the player waits
+  // on and a request counted against the Worker's plan.
+  it("is one the browser sends without a preflight", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("window", { location: { origin: "http://localhost" } });
+
+    leaveRoom("ABC234", "t");
+    await Promise.allSettled([
+      resumeRound(["state-0"], "2026-12-29"),
+      revealHint("state-0", "era"),
+      submitGuess("state-0", "pluie"),
+      createRoom("Zoé"),
+      joinRoom("ABC234", "Zoé"),
+      submitRoomGuess("ABC234", "t", "pluie"),
+      revealRoomHint("ABC234", "t", "era"),
+      revealRoomAnswer("ABC234", "t", "2026-12-29"),
+      moveRoom("ABC234", "t", "2026-12-29"),
+    ]);
+
+    const calls = fetchMock.mock.calls as unknown as [unknown, RequestInit][];
+    expect(calls).toHaveLength(10);
+    for (const [url, init] of calls) {
+      const headers = [...new Headers(init.headers)];
+      expect([String(url), headers]).toEqual([String(url), [["content-type", "text/plain;charset=UTF-8"]]]);
+    }
   });
 });

@@ -9,6 +9,7 @@ import {
   parseSimilarityTable,
   scoreFromTable,
   SIMILARITY_TABLE_VERSION,
+  tableReader,
 } from "../worker/src/similarity";
 
 /**
@@ -56,9 +57,10 @@ async function main(): Promise<void> {
       `${table.targets.length} song words to point at`
   );
 
+  const reader = tableReader(table);
   for (const guess of positionals) {
     const key = normalize(guess);
-    const score = scoreFromTable(table, key);
+    const score = scoreFromTable(reader, key);
     if (isNumberWord(key)) {
       console.log(`${guess}: a number, compared by value with the song's own numbers rather than through the table`);
     } else if (score === null) {
@@ -66,7 +68,7 @@ async function main(): Promise<void> {
     } else if (score === MAX_PROXIMITY_SCORE) {
       console.log(`${guess}: in the song`);
     } else {
-      const placed = nearTargetsFromTable(table, key).filter((near) => near.score >= NEAR_SCORE);
+      const placed = nearTargetsFromTable(reader, key).filter((near) => near.score >= NEAR_SCORE);
       const where = placed.length > 0 ? placed.map((near) => `${near.target} ${near.score}`).join(", ") : "nowhere";
       console.log(`${guess}: ${score} (${proximityTier({ found: false, score })}) -> ${where}`);
     }

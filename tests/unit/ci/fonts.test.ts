@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { invitePageHtml } from "../../../scripts/lib/invitePage";
@@ -52,7 +52,7 @@ describe("web fonts", () => {
   it("are files of the repository, woff2, under their licence, and never hide the text while loading", () => {
     expect(faces.length).toBeGreaterThan(0);
     for (const { body, family, file } of faces) {
-      expect(file).toMatch(/^src\/assets\/fonts\/[a-z-]+\.woff2$/);
+      expect(file).toMatch(/^src\/assets\/fonts\/[a-z0-9-]+\.woff2$/);
       expect(existsSync(join(root, file ?? ""))).toBe(true);
       expect(body).toContain("font-display: swap");
       // The SIL Open Font License asks for its text to go with the fonts.
@@ -79,9 +79,14 @@ describe("web fonts", () => {
         return [parseInt(from, 16), parseInt(to, 16)] as const;
       });
     const covers = (body: string, code: number) => ranges(body).some(([from, to]) => from <= code && code <= to);
-    const families = new Set(faces.map((face) => face.family));
-    for (const family of families) {
-      const own = faces.filter((face) => face.family === family);
+    // A family's faces of another weight don't compete for a character.
+    const weight = (body: string) => /font-weight:\s*([^;]+);/.exec(body)?.[1];
+    const sets = new Map<string, typeof faces>();
+    for (const face of faces) {
+      const key = `${face.family} ${weight(face.body)}`;
+      sets.set(key, [...(sets.get(key) ?? []), face]);
+    }
+    for (const [family, own] of sets) {
       const latin = own.findIndex((face) => face.file?.endsWith("-latin.woff2"));
       expect(latin).toBeGreaterThanOrEqual(0);
       expect(covers(own[latin].body, 0x131)).toBe(true);
@@ -90,6 +95,26 @@ describe("web fonts", () => {
         const last = own.filter((face) => covers(face.body, code)).at(-1);
         expect([family, code.toString(16), last?.file]).toEqual([family, code.toString(16), own[latin].file]);
       }
+    }
+  });
+
+  it("weigh what a first visit can afford, the display font cut to the weights it is set in", () => {
+    // Every weight from 200 to 800 made the titles' font 77 kB, for the 800 alone.
+    for (const { file } of faces) expect([file, statSync(join(root, file ?? "")).size < 45_000]).toEqual([file, true]);
+    const weights = new Set(
+      faces.filter(({ family }) => family === "Bricolage Grotesque").map(({ body }) => /font-weight:\s*([^;]+);/.exec(body)?.[1])
+    );
+    expect(weights).toEqual(new Set(["600", "800"]));
+
+    // Left unsaid, a heading's own bold (700) would show as another weight.
+    const rules = stylesheets.flatMap((sheet) => [
+      ...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g),
+    ]);
+    const display = rules.filter(([, , body]) => body.includes("font-family: var(--font-display)"));
+    expect(display.length).toBeGreaterThan(0);
+    for (const [, selector, body] of display) {
+      const weight = /font-weight:\s*([^;]+);/.exec(body)?.[1];
+      expect([selector.trim(), weights.has(weight)]).toEqual([selector.trim(), true]);
     }
   });
 
@@ -106,7 +131,7 @@ describe("web fonts", () => {
     }
   });
 
-  it("preload only the text font: the display font's 77 kB would hold up the game's script on a phone", () => {
+  it("preload only the text font: the display font's 38 kB would hold up the game's script on a phone", () => {
     const preloaded = [...html.matchAll(/<link rel="preload"[^>]*href="\/([^"]+)"/g)].map(([, href]) => href);
     expect(preloaded).toEqual(["src/assets/fonts/figtree-latin.woff2"]);
   });

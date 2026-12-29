@@ -39,12 +39,27 @@ async function unredirected(response: Response): Promise<Response> {
   return new Response(await response.blob(), { status, statusText, headers });
 }
 
+/**
+ * One of this build's files, for its cache. A file Vite named after its
+ * content (/assets/) can only be this version's, so the copy the page has just
+ * loaded will do: on a first visit, that is most of the shell not downloaded
+ * twice. The others go past the HTTP cache: an older copy there would pair
+ * this version's shell with another's files.
+ */
+async function fetchForPrecache(url: string): Promise<Response> {
+  if (url.startsWith("/assets/")) {
+    const response = await fetch(url);
+    // Asked for while a deploy was under way, Pages may have answered it with index.html, kept for a year.
+    if (response.ok && !response.headers.get("content-type")?.startsWith("text/html")) return response;
+  }
+  return fetch(url, { cache: "reload" });
+}
+
 async function precache(): Promise<void> {
   const cache = await caches.open(SHELL_CACHE);
   await Promise.all(
     urls.map(async (url) => {
-      // Past the HTTP cache: an older copy there would pair this version's shell with another's files.
-      const response = await fetch(url, { cache: "reload" });
+      const response = await fetchForPrecache(url);
       if (!response.ok) throw new Error(`precaching ${url}: HTTP ${response.status}`);
       await cache.put(url, await unredirected(response));
     })

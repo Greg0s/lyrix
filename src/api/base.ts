@@ -1,4 +1,5 @@
 import { NO_HINT_AUDIO } from "../game/hints";
+
 /**
  * Where the Worker answers. In production Pages and the Worker are on
  * different origins, so the build gets the Worker's absolute URL (see the
@@ -9,6 +10,23 @@ export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
 export function apiUrl(path: string): URL {
   return new URL(path, API_BASE || window.location.origin);
+}
+
+/**
+ * A POST of `body` as JSON, sent as plain text. The API is on another origin
+ * in production, where a JSON content type has the browser ask permission
+ * first (a preflight): one more round trip before the first guess, another
+ * each time that permission expires (10 minutes in Safari), and one more
+ * request on a plan that counts them. Plain text needs none, and the Worker
+ * reads the body as JSON whatever its type, as it does the audience report's.
+ */
+export function postJson(url: string | URL, body: unknown, signal?: AbortSignal): Promise<Response> {
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=UTF-8" },
+    body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
+  });
 }
 
 /**
