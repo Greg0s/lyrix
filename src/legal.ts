@@ -10,10 +10,10 @@
 
 /**
  * Where players and rights holders write: a GDPR request, a song to take
- * down. None yet, the developer will add one (decided with them): until
- * then, the page leaves out the sentences that would name it.
+ * down. Google Play also asks the privacy policy for a point of contact.
+ * With none (null), the page leaves out the sentences that would name it.
  */
-export const CONTACT_EMAIL: string | null = null;
+export const CONTACT_EMAIL: string | null = "mintymoon.app@gmail.com";
 
 /** The day the legal page last changed what it says, shown on it. */
 export const LEGAL_UPDATED = "2026-12-29";
