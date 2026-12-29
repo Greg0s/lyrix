@@ -3692,6 +3692,7 @@ a.lyrix-day-step:hover {
   margin: 0 0 16px;
   font-family: var(--font-display);
   font-size: 1.5rem;
+  font-weight: 800;
   color: var(--color-ink);
 }
 
@@ -3699,6 +3700,7 @@ a.lyrix-day-step:hover {
   margin: 32px 0 8px;
   font-family: var(--font-display);
   font-size: 1.125rem;
+  font-weight: 800;
   color: var(--color-ink);
 }
 
@@ -3806,6 +3808,7 @@ a.lyrix-day-step:hover {
   margin: 0 0 6px;
   font-family: var(--font-display);
   font-size: 1.15rem;
+  font-weight: 800;
   line-height: 1.25;
 }
 
@@ -3947,6 +3950,7 @@ a.lyrix-day-step:hover {
   margin: 0 0 6px;
   font-family: var(--font-display);
   font-size: 1.15rem;
+  font-weight: 800;
   line-height: 1.2;
 }
 
