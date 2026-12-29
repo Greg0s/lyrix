@@ -99,9 +99,9 @@ describe("the Android app", () => {
     expect(files.filter((file) => /\.(jks|keystore|p12|pem)$|key\.properties$/.test(file))).toEqual([]);
   });
 
-  it("is named by the site's Digital Asset Links, once they exist", () => {
+  it("is named by the site's Digital Asset Links", () => {
     const path = "public/.well-known/assetlinks.json";
-    if (!existsSync(new URL(path, root))) return;
+    expect(existsSync(new URL(path, root))).toBe(true);
     const statements = JSON.parse(read(path)) as {
       relation: string[];
       target: { namespace: string; package_name: string; sha256_cert_fingerprints: string[] };

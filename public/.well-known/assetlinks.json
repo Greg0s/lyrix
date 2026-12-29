@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.mintymoon.lyrix",
+      "sha256_cert_fingerprints": [
+        "FF:79:4B:2D:A5:9D:EA:97:43:A8:D5:F2:4C:87:19:A0:8C:09:2D:59:D4:DD:E4:9A:DA:C8:21:F0:3F:4F:96:7C"
+      ]
+    }
+  }
+]
