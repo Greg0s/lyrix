@@ -36,8 +36,21 @@ export const AUDIO_HINT_SECONDS = 5;
 /** A reveal of the extract refused because Deezer has none of the song: the 404's `code`, nothing spent. */
 export const NO_HINT_AUDIO = "NO_HINT_AUDIO";
 export const NO_HINT_AUDIO_MESSAGE = "Pas d'extrait pour cette chanson.";
-/** Every hint a song has, the extract included: what the card counts out of. */
+/** Every hint a song has, the extract included. */
 export const TOTAL_HINTS = HINT_IDS.length + 1;
+
+/**
+ * What becomes of the extract hint on this screen: "offered", "missing" for a
+ * song Deezer has none of (its row says so), or "hidden" in the Android app,
+ * which shows nothing of Deezer's (src/androidApp.ts): as if there were only
+ * three hints, a teammate's reveal of the extract included.
+ */
+export type ExtractHint = "offered" | "missing" | "hidden";
+
+/** What the card counts hints out of. */
+export function totalHints(extract: ExtractHint = "offered"): number {
+  return extract === "hidden" ? HINT_IDS.length : TOTAL_HINTS;
+}
 
 export function isHintId(value: unknown): value is HintId {
   return typeof value === "string" && (HINT_IDS as readonly string[]).includes(value);
@@ -57,14 +70,14 @@ export function canRevealAudio({ tried, audio }: { tried: number; audio: boolean
   return !audio && tried >= AUDIO_HINT_THRESHOLD;
 }
 
-/** How many hints a round has revealed, the extract included. */
-export function revealedHintCount(hints: RoundHints): number {
-  return hints.used.length + (hints.audio !== undefined ? 1 : 0);
+/** How many hints a round has revealed, the extract included unless it is hidden. */
+export function revealedHintCount(hints: RoundHints, extract: ExtractHint = "offered"): number {
+  return hints.used.length + (hints.audio !== undefined && extract !== "hidden" ? 1 : 0);
 }
 
-/** How many hints wait to be picked right now: the three's and the extract (none for a song without one, `noAudio`). */
-export function waitingHints(hints: RoundHints, noAudio = false): number {
-  const audio = !noAudio && canRevealAudio({ tried: hints.tried, audio: hints.audio !== undefined });
+/** How many hints wait to be picked right now: the three's and the extract (only while it is `offered`). */
+export function waitingHints(hints: RoundHints, extract: ExtractHint = "offered"): number {
+  const audio = extract === "offered" && canRevealAudio({ tried: hints.tried, audio: hints.audio !== undefined });
   return availableHints(hints) + (audio ? 1 : 0);
 }
 
@@ -120,16 +133,16 @@ export interface HintRow {
 }
 
 /** The extract's row, always last. */
-function audioRow(hints: RoundHints, victory: boolean, noAudio: boolean): HintRow {
+function audioRow(hints: RoundHints, victory: boolean, extract: ExtractHint): HintRow {
   const base = { id: AUDIO_HINT, label: AUDIO_HINT_LABEL } as const;
   if (hints.audio !== undefined) return { ...base, kind: "revealed", audio: hints.audio };
   if (victory) return { ...base, kind: "unused" };
   if (hints.tried < AUDIO_HINT_THRESHOLD) return { ...base, kind: "locked" };
-  return { ...base, kind: noAudio ? "missing" : "choice" };
+  return { ...base, kind: extract === "missing" ? "missing" : "choice" };
 }
 
 /** One row per hint, always in display order: a row never moves when its hint is revealed. */
-export function hintRows(hints: RoundHints, victory: boolean, noAudio = false): HintRow[] {
+export function hintRows(hints: RoundHints, victory: boolean, extract: ExtractHint = "offered"): HintRow[] {
   const available = availableHints(hints) > 0;
   const rows = HINT_IDS.map((id): HintRow => {
     const label = HINT_LABELS[id];
@@ -139,7 +152,7 @@ export function hintRows(hints: RoundHints, victory: boolean, noAudio = false): 
     if (used && value !== undefined) return { id, label, kind: "revealed", value };
     return { id, label, kind: available && !used ? "choice" : "locked" };
   });
-  return [...rows, audioRow(hints, victory, noAudio)];
+  return extract === "hidden" ? rows : [...rows, audioRow(hints, victory, extract)];
 }
 
 export interface HintMeter {
@@ -169,10 +182,11 @@ function listThresholds(thresholds: readonly number[]): string {
   return `${thresholds.slice(0, -1).join(", ")} et ${thresholds[thresholds.length - 1]}`;
 }
 
-/** The thresholds still to come, the extract's included, as the card's last line words them; null when none is. */
-function laterText(later: readonly number[], tried: number, group: boolean): string | null {
+/** The thresholds still to come, the extract's included unless it is hidden, as the card's last line words them; null when none is. */
+function laterText(later: readonly number[], tried: number, group: boolean, extract: ExtractHint): string | null {
   const suffix = group ? " du groupe" : "";
-  const audio = tried < AUDIO_HINT_THRESHOLD ? `l'extrait à ${AUDIO_HINT_THRESHOLD} essais${suffix}` : null;
+  const audio =
+    extract !== "hidden" && tried < AUDIO_HINT_THRESHOLD ? `l'extrait à ${AUDIO_HINT_THRESHOLD} essais${suffix}` : null;
   if (later.length === 0) return audio ? `Puis ${audio}.` : null;
   const next =
     later.length === 1
@@ -187,12 +201,12 @@ function laterText(later: readonly number[], tried: number, group: boolean): str
  */
 export function hintCardText(
   hints: RoundHints,
-  { victory, group, noAudio = false }: { victory: boolean; group: boolean; noAudio?: boolean }
+  { victory, group, extract = "offered" }: { victory: boolean; group: boolean; extract?: ExtractHint }
 ): HintCardText {
   const total = HINT_IDS.length;
   const used = hints.used.length;
-  const revealed = revealedHintCount(hints);
-  const counter = `${revealed} / ${TOTAL_HINTS}`;
+  const revealed = revealedHintCount(hints, extract);
+  const counter = `${revealed} / ${totalHints(extract)}`;
   if (victory) {
     const footer = revealed === 0 ? "Trouvée sans indice !" : `Trouvée avec ${revealed} indice${revealed > 1 ? "s" : ""}.`;
     return { badge: null, counter, intro: null, meter: null, footer, proud: revealed === 0 };
@@ -200,14 +214,14 @@ export function hintCardText(
 
   const unlocked = unlockedHints(hints.tried);
   const available = availableHints(hints);
-  const waiting = waitingHints(hints, noAudio);
+  const waiting = waitingHints(hints, extract);
   const later = HINT_THRESHOLDS.slice(unlocked);
   if (available > 0) {
     let intro = "Choisis l'indice à révéler.";
     if (group) intro = "Pour tout le groupe : le premier qui choisit le révèle à tous.";
     else if (total - used === 1) intro = "Il reste un dernier indice à révéler.";
     else if (used > 0) intro = "Choisis le deuxième indice.";
-    return { badge: `${waiting} à choisir`, counter, intro, meter: null, footer: laterText(later, hints.tried, group), proud: false };
+    return { badge: `${waiting} à choisir`, counter, intro, meter: null, footer: laterText(later, hints.tried, group, extract), proud: false };
   }
   if (waiting > 0) {
     // The three taken: only the extract waits.
@@ -216,7 +230,7 @@ export function hintCardText(
       : "Il reste l'extrait de la chanson, à écouter.";
     return { badge: `${waiting} à choisir`, counter, intro, meter: null, footer: null, proud: false };
   }
-  if (revealed >= TOTAL_HINTS || (noAudio && used >= total)) {
+  if (revealed >= TOTAL_HINTS || (extract !== "offered" && used >= total)) {
     return { badge: null, counter, intro: null, meter: null, footer: "Tous les indices sont révélés.", proud: false };
   }
   if (used >= total) {
@@ -239,7 +253,7 @@ export function hintCardText(
   };
   const footer =
     unlocked === 0
-      ? `Un indice à ${listThresholds(HINT_THRESHOLDS)} essais${group ? " du groupe" : ""} : à chaque fois, ${group ? "le groupe choisit" : "tu choisis"} lequel. Puis l'extrait de la chanson à ${AUDIO_HINT_THRESHOLD}.`
+      ? `Un indice à ${listThresholds(HINT_THRESHOLDS)} essais${group ? " du groupe" : ""} : à chaque fois, ${group ? "le groupe choisit" : "tu choisis"} lequel.${extract === "hidden" ? "" : ` Puis l'extrait de la chanson à ${AUDIO_HINT_THRESHOLD}.`}`
       : null;
   return { badge: null, counter, intro: null, meter, footer, proud: false };
 }

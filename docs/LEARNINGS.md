@@ -715,3 +715,8 @@ Measured on the production build and the real Worker app, before and after, a ph
 - **Every guess was a preflighted request**, Safari keeping a preflight 10 minutes at most. JSON sent as `text/plain` is a "simple" request (`postJson`).
 - **A found word repainted all the lyrics**: some 300 positioned bars in one stacking context. With `isolation: isolate` on sections and lines, 555 ms of main thread per found word became 315, of which painting 250 became 47.
 - **Not worth it, measured**: Figtree cut to 400–700 (1 kB), a transform instead of the header progress's width transition (no change), a keystroke (20 ms at 4×, already bounded), unused CSS (none found). The first visit's lyrics still show at about 1.75 s: that is the script's download and the round's answer, the last pass's subject.
+
+## 2026-12-29 — Telling the Play Store's app from the site
+
+- **Any `android-app://` referrer was read as our app**: a link opened from Gmail or Google's app carries one too, with that app's package, so those visitors were never offered the install. `detectAndroidApp` (`src/androidApp.ts`) compares the package name (`androidApp.test.ts`, `install.test.ts`).
+- **A Trusted Web Activity shares Chrome's localStorage**: "this is the app" kept there would have cut the site down in Chrome too. It is kept in sessionStorage. The referrer only exists on the first page opened and depends on the browser, so the launcher also adds `?app=android` to the address.

@@ -1,5 +1,5 @@
 /** The dock's feedback line: what it says about a teammate's guess, a hint unlocked or revealed. */
-import { AUDIO_HINT, hintLabel, waitingHints } from "../game/hints";
+import { AUDIO_HINT, hintLabel, waitingHints, type ExtractHint } from "../game/hints";
 import { memberName, type RoomGuess, type RoomMember } from "../game/room";
 import type { HintChoice, RoundHints } from "../game/types";
 import type { Feedback, Notice } from "./gameTypes";
@@ -18,8 +18,12 @@ export function teammateNotice(guess: RoomGuess, you: string, seq: number, winni
 }
 
 /** Whether `after` makes a hint available that `before` didn't: the one moment the dock says so. */
-export function hintUnlocked(before: RoundHints | undefined, after: RoundHints | undefined): boolean {
-  return after !== undefined && waitingHints(after) > 0 && (before === undefined || waitingHints(before) === 0);
+export function hintUnlocked(
+  before: RoundHints | undefined,
+  after: RoundHints | undefined,
+  extract: ExtractHint = "offered"
+): boolean {
+  return after !== undefined && waitingHints(after, extract) > 0 && (before === undefined || waitingHints(before, extract) === 0);
 }
 
 /** A guess made a hint available. The word it found, if any, stays highlighted in the lyrics. */

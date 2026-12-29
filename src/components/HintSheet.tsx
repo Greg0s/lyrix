@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { hintCardText, hintRows } from "../game/hints";
+import { hintCardText, hintRows, type ExtractHint } from "../game/hints";
 import { EVENTS, track } from "../analytics";
 import type { HintChoice, RoundHints } from "../game/types";
 import { HintIcon } from "./HintIcon";
@@ -10,8 +10,8 @@ interface HintSheetProps {
   /** The round is a room's: its hints are revealed for everyone. */
   group: boolean;
   onReveal: (id: HintChoice) => void;
-  /** The song has no extract to give as a hint. */
-  noAudio?: boolean;
+  /** Whether the song's extract is offered as a hint. */
+  extract?: ExtractHint;
   onClosed: () => void;
 }
 
@@ -20,9 +20,9 @@ interface HintSheetProps {
  * collapsed far above): the hints that can be picked, as a sheet from the
  * bottom of the screen. Picking one closes it; the dock then says what it was.
  */
-export function HintSheet({ hints, group, onReveal, onClosed, noAudio = false }: HintSheetProps): ReactElement {
-  const text = hintCardText(hints, { victory: false, group, noAudio });
-  const choices = hintRows(hints, false, noAudio).filter((row) => row.kind === "choice");
+export function HintSheet({ hints, group, onReveal, onClosed, extract = "offered" }: HintSheetProps): ReactElement {
+  const text = hintCardText(hints, { victory: false, group, extract });
+  const choices = hintRows(hints, false, extract).filter((row) => row.kind === "choice");
   return (
     <Modal title="Choisis un indice" onClosed={onClosed} variant="sheet">
       {(requestClose) => (

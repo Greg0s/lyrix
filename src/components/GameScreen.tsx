@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { isAndroidApp } from "../androidApp";
 import { daysToFind, groupEntry, nextDayToFind, type ArchiveEntry } from "../game/archive";
+import type { ExtractHint } from "../game/hints";
 import { revealedPercent } from "../game/progress";
 import { parseInvitePath } from "../game/room";
 import { closestGuessBySlot, createNearPlacer } from "../game/slots";
@@ -301,6 +303,8 @@ export function GameScreen(): ReactElement | null {
   // A round on screen, loaded: the header shows its progress below 880px.
   const onRound = (route.name === "today" || route.name === "day") && round !== null;
   const roundHints = round?.hints;
+  // The Android app never mentions the extract, whatever the song has.
+  const extract: ExtractHint = isAndroidApp() ? "hidden" : game.noHintAudio ? "missing" : "offered";
   const roomGroup = useMemo(() => (playingRoom && member !== null ? { you: member } : null), [playingRoom, member]);
   const header = (
     <AppHeader
@@ -324,7 +328,7 @@ export function GameScreen(): ReactElement | null {
           group={playingRoom}
           onReveal={game.revealHint}
           onClosed={closeDialog}
-          noAudio={game.noHintAudio}
+          extract={extract}
         />
       ) : null}
       {dialog === "words" ? (
@@ -341,7 +345,7 @@ export function GameScreen(): ReactElement | null {
               group={hintGroup}
               revealing={game.revealingHint}
               onReveal={game.revealHint}
-              noAudio={game.noHintAudio}
+              extract={extract}
               inSheet
             />
           )}
@@ -524,6 +528,7 @@ export function GameScreen(): ReactElement | null {
               <DockShortcuts
                 triedCount={triedWords.length}
                 hints={round.hints}
+                extract={extract}
                 victory={round.victory}
                 group={group !== null}
                 onOpenWords={openWordsSheet}
@@ -550,7 +555,7 @@ export function GameScreen(): ReactElement | null {
             group={hintGroup}
             revealing={game.revealingHint}
             onReveal={game.revealHint}
-            noAudio={game.noHintAudio}
+            extract={extract}
           />
         ) : null}
       </aside>

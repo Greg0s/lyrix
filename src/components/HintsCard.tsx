@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { EVENTS, track } from "../analytics";
-import { hintCardText, hintRows, NO_HINT_AUDIO_MESSAGE } from "../game/hints";
+import { hintCardText, hintRows, NO_HINT_AUDIO_MESSAGE, type ExtractHint } from "../game/hints";
 import { memberName, type RoomHint } from "../game/room";
 import type { HintChoice, RoundHints } from "../game/types";
 import { HintAudio } from "./HintAudio";
@@ -16,8 +16,8 @@ interface HintsCardProps {
   revealing: boolean;
   /** Stable across renders (useGame), so the card skips rendering while the player types. */
   onReveal: (id: HintChoice) => void;
-  /** The song has no extract to give as a hint (useGame's `noHintAudio`). */
-  noAudio?: boolean;
+  /** Whether the song's extract is offered as a hint, or not even mentioned (GameScreen). */
+  extract?: ExtractHint;
   /** In a sheet (below 880px, from the dock's "Indices"): the card's body alone, under the sheet's own title. */
   inSheet?: boolean;
 }
@@ -37,11 +37,11 @@ export const HintsCard = memo(function HintsCard({
   revealing,
   onReveal,
   inSheet = false,
-  noAudio = false,
+  extract = "offered",
 }: HintsCardProps) {
   const inRoom = group !== null;
-  const text = useMemo(() => hintCardText(hints, { victory, group: inRoom, noAudio }), [hints, victory, inRoom, noAudio]);
-  const rows = useMemo(() => hintRows(hints, victory, noAudio), [hints, victory, noAudio]);
+  const text = useMemo(() => hintCardText(hints, { victory, group: inRoom, extract }), [hints, victory, inRoom, extract]);
+  const rows = useMemo(() => hintRows(hints, victory, extract), [hints, victory, extract]);
   const meter = text.meter;
   const meterShare = meter ? Math.min(100, Math.round(((meter.now - meter.from) / (meter.to - meter.from)) * 100)) : 0;
 

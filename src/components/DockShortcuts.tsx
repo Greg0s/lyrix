@@ -1,5 +1,5 @@
 import { memo, useMemo, type MouseEvent } from "react";
-import { hintCardText, revealedHintCount, TOTAL_HINTS } from "../game/hints";
+import { hintCardText, revealedHintCount, totalHints, type ExtractHint } from "../game/hints";
 import type { RoundHints } from "../game/types";
 import { BulbIcon } from "./HintIcon";
 
@@ -8,6 +8,8 @@ interface DockShortcutsProps {
   triedCount: number;
   /** The round's hints, absent for a round that has none. */
   hints: RoundHints | undefined;
+  /** Whether the song's extract is offered as a hint, as the card has it. */
+  extract: ExtractHint;
   victory: boolean;
   /** In a room: the words are the group's. */
   group: boolean;
@@ -24,12 +26,14 @@ interface DockShortcutsProps {
 export const DockShortcuts = memo(function DockShortcuts({
   triedCount,
   hints,
+  extract,
   victory,
   group,
   onOpenWords,
   onOpenHints,
 }: DockShortcutsProps) {
-  const text = useMemo(() => (hints ? hintCardText(hints, { victory, group }) : null), [hints, victory, group]);
+  const text = useMemo(() => (hints ? hintCardText(hints, { victory, group, extract }) : null), [hints, victory, group, extract]);
+  const counter = hints ? { revealed: revealedHintCount(hints, extract), total: totalHints(extract) } : null;
   const words = `${triedCount} mot${triedCount < 2 ? "" : "s"}`;
   // As "Valider" (GuessForm): a press never takes focus from the input. With the
   // keyboard up, the input losing focus would bring the tab bar back and move
@@ -64,18 +68,18 @@ export const DockShortcuts = memo(function DockShortcuts({
           <b>{triedCount}</b> mot{triedCount < 2 ? "" : "s"}
         </span>
       </button>
-      {hints && text ? (
+      {counter && text ? (
         <button
           type="button"
           className={`lyrix-dock-shortcut${text.badge ? " is-waiting" : ""}`}
           onClick={onOpenHints}
           onMouseDown={keepInputFocus}
           data-tour="hints"
-          aria-label={`Indices : ${text.badge ?? `${revealedHintCount(hints)} sur ${TOTAL_HINTS}`}`}
+          aria-label={`Indices : ${text.badge ?? `${counter.revealed} sur ${counter.total}`}`}
         >
           <BulbIcon />
           <span aria-hidden="true">
-            Indices <b>{text.badge ?? `${revealedHintCount(hints)}/${TOTAL_HINTS}`}</b>
+            Indices <b>{text.badge ?? `${counter.revealed}/${counter.total}`}</b>
           </span>
         </button>
       ) : null}

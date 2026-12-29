@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { detectAndroidApp, resetAndroidApp } from "../../../src/androidApp";
 import {
   captureInstallPrompt,
   installMode,
@@ -33,6 +34,7 @@ function fakeWindow({ ua = ANDROID_CHROME, touch = 5, standalone = false, referr
     matchMedia: (query: string) => ({ matches: standalone && query.includes("standalone") }),
     navigator: { userAgent: ua, maxTouchPoints: touch },
     document: { referrer },
+    location: { href: "https://lyrix.mintymoon.app/" },
   } as unknown as Window;
   return {
     win,
@@ -50,7 +52,10 @@ function promptEvent(outcome: "accepted" | "dismissed") {
   });
 }
 
-beforeEach(() => resetInstall());
+beforeEach(() => {
+  resetInstall();
+  resetAndroidApp();
+});
 
 describe("Safari on an iPhone or iPad", () => {
   it("is told apart from other iOS browsers and apps' own", () => {
@@ -78,9 +83,18 @@ describe("how Lyrix can be installed", () => {
 
   it("offers nothing inside the Play Store's app, whatever its display mode says", () => {
     const { win, fire } = fakeWindow({ referrer: "android-app://app.mintymoon.lyrix/" });
+    detectAndroidApp(win);
     captureInstallPrompt(win);
     fire("beforeinstallprompt", promptEvent("dismissed"));
     expect(installMode(win)).toBe("installed");
+  });
+
+  it("still offers it to a visitor another Android app's link brought", () => {
+    const { win, fire } = fakeWindow({ referrer: "android-app://com.google.android.gm/" });
+    detectAndroidApp(win);
+    captureInstallPrompt(win);
+    fire("beforeinstallprompt", promptEvent("dismissed"));
+    expect(installMode(win)).toBe("prompt");
   });
 
   it("keeps the browser's prompt for the player's click, and opens it once", async () => {

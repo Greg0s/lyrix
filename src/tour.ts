@@ -26,6 +26,9 @@ export interface TourStep {
   scroll: boolean;
 }
 
+/** The hints' step when the extract is one of them: not in the Android app (src/androidApp.ts). */
+const EXTRACT_SENTENCE = " À 250, quelques secondes de la chanson.";
+
 /** `\u00a0` keeps French punctuation off the start of a line. */
 export const TOUR_STEPS: readonly TourStep[] = [
   {
@@ -55,7 +58,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     target: "hints",
     title: "Un coup de pouce",
-    body: "Tu bloques\u00a0? À 50, 100 et 150 essais, tu peux révéler un indice\u00a0: l'époque, le type d'artiste ou le style. À 250, quelques secondes de la chanson.",
+    body: `Tu bloques\u00a0? À 50, 100 et 150 essais, tu peux révéler un indice\u00a0: l'époque, le type d'artiste ou le style.${EXTRACT_SENTENCE}`,
     scroll: true,
   },
   {
@@ -71,6 +74,12 @@ export const TOUR_STEPS: readonly TourStep[] = [
     scroll: false,
   },
 ];
+
+/** The tour's steps, saying nothing of the extract hint where there is none. */
+export function tourSteps(extract: boolean): readonly TourStep[] {
+  if (extract) return TOUR_STEPS;
+  return TOUR_STEPS.map((step) => ({ ...step, body: step.body.replace(EXTRACT_SENTENCE, "") }));
+}
 
 export interface Box {
   top: number;

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ANDROID_PACKAGE, ANDROID_PARAM, ANDROID_PARAM_VALUE } from "../../../src/androidApp";
 import { cssColorToHex } from "../../../scripts/lib/favicon";
 
 /**
@@ -68,6 +69,12 @@ describe("the Android app", () => {
     expect(gradleValue("launcherName")).toBe(twa.launcherName);
     expect(twa.packageId).toBe(twa.host.split(".").reverse().join("."));
     expect(gradle).toContain(`applicationId "${twa.packageId}"`);
+  });
+
+  it("tells the site it is the app, as the site reads it (src/androidApp.ts)", () => {
+    expect(ANDROID_PACKAGE).toBe(twa.packageId);
+    const launcher = read("android/app/src/main/java/app/mintymoon/lyrix/LauncherActivity.java");
+    expect(launcher).toContain(`appendQueryParameter("${ANDROID_PARAM}", "${ANDROID_PARAM_VALUE}")`);
   });
 
   it("colours its bars and splash screen with the page's background, light and dark", () => {
