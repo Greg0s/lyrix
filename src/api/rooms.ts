@@ -14,6 +14,7 @@ import {
   GUESS_TIMEOUT_MS,
   isNoHintAudio,
   NoHintAudioError,
+  postJson,
   ROOM_ENTRY_TIMEOUT_MS,
   UnknownWordError,
   withTimeout,
@@ -35,12 +36,7 @@ function failure(reason: RoomFailure): RoomResult {
 async function enter(path: string, pseudo: string): Promise<RoomResult> {
   try {
     return await withTimeout(ROOM_ENTRY_TIMEOUT_MS, async (signal) => {
-      const response = await fetch(apiUrl(path), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pseudo }),
-        signal,
-      });
+      const response = await postJson(apiUrl(path), { pseudo }, signal);
       if (response.status === 404) return failure("not-found");
       if (response.status === 409) return failure("full");
       if (response.status === 429) return failure("rate-limited");
@@ -65,11 +61,7 @@ export function joinRoom(code: string, pseudo: string): Promise<RoomResult> {
 
 /** Fire and forget: the player is out of the room locally whatever the network says. */
 export function leaveRoom(code: string, token: string): void {
-  void fetch(apiUrl(`/api/rooms/${encodeURIComponent(code)}/leave`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
-  }).catch(() => {});
+  void postJson(apiUrl(`/api/rooms/${encodeURIComponent(code)}/leave`), { token }).catch(() => {});
 }
 
 /** The member's live connection to the room: ws(s) on the same host as the rest of the API. */
@@ -88,14 +80,9 @@ export function roomSocketUrl(code: string, token: string): string {
  */
 export function submitRoomGuess(code: string, token: string, word: string, day?: string): Promise<RoomGuessResult> {
   return withTimeout(GUESS_TIMEOUT_MS, async (signal) => {
-    const response = await fetch(apiUrl(`/api/rooms/${encodeURIComponent(code)}/guess`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      // The day it was typed for: the room may have moved on meanwhile (409).
-      // The tab: its socket is spared the broadcast this answer already carries.
-      body: JSON.stringify({ token, word, day, tab: TAB_ID }),
-      signal,
-    });
+    // The day it was typed for: the room may have moved on meanwhile (409).
+    // The tab: its socket is spared the broadcast this answer already carries.
+    const response = await postJson(apiUrl(`/api/rooms/${encodeURIComponent(code)}/guess`), { token, word, day, tab: TAB_ID }, signal);
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok && isUnknownWordAnswer(body)) throw new UnknownWordError(body.key);
     const result = response.ok ? parseRoomGuessResult(body) : null;
@@ -111,13 +98,8 @@ export function submitRoomGuess(code: string, token: string, word: string, day?:
  */
 export function revealRoomHint(code: string, token: string, hint: HintChoice, day?: string): Promise<RoomRound> {
   return withTimeout(GUESS_TIMEOUT_MS, async (signal) => {
-    const response = await fetch(apiUrl(`/api/rooms/${encodeURIComponent(code)}/hint`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      // The day it was picked on, and the tab, as for a guess (submitRoomGuess).
-      body: JSON.stringify({ token, hint, day, tab: TAB_ID }),
-      signal,
-    });
+    // The day it was picked on, and the tab, as for a guess (submitRoomGuess).
+    const response = await postJson(apiUrl(`/api/rooms/${encodeURIComponent(code)}/hint`), { token, hint, day, tab: TAB_ID }, signal);
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok && isNoHintAudio(body)) throw new NoHintAudioError();
     const round = response.ok ? parseRoomRoundAnswer(body) : null;
@@ -133,12 +115,7 @@ export function revealRoomHint(code: string, token: string, hint: HintChoice, da
  */
 export function revealRoomAnswer(code: string, token: string, day: string): Promise<RoomRound> {
   return withTimeout(GUESS_TIMEOUT_MS, async (signal) => {
-    const response = await fetch(apiUrl(`/api/rooms/${encodeURIComponent(code)}/answer`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, day }),
-      signal,
-    });
+    const response = await postJson(apiUrl(`/api/rooms/${encodeURIComponent(code)}/answer`), { token, day }, signal);
     const body: unknown = await response.json().catch(() => null);
     const round = response.ok ? parseRoomRoundAnswer(body) : null;
     if (!round) throw new Error(`revealing the answer failed with status ${response.status}`);
@@ -154,13 +131,8 @@ export function revealRoomAnswer(code: string, token: string, day: string): Prom
  */
 export function moveRoom(code: string, token: string, day: string): Promise<RoomRound> {
   return withTimeout(GUESS_TIMEOUT_MS, async (signal) => {
-    const response = await fetch(apiUrl(`/api/rooms/${encodeURIComponent(code)}/day`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      // The tab: its socket is spared the broadcast this answer already carries.
-      body: JSON.stringify({ token, day, tab: TAB_ID }),
-      signal,
-    });
+    // The tab: its socket is spared the broadcast this answer already carries.
+    const response = await postJson(apiUrl(`/api/rooms/${encodeURIComponent(code)}/day`), { token, day, tab: TAB_ID }, signal);
     const body: unknown = await response.json().catch(() => null);
     const round = response.ok ? parseRoomRoundAnswer(body) : null;
     if (!round) throw new Error(`moving the room failed with status ${response.status}`);

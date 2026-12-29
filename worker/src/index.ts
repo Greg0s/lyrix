@@ -61,12 +61,13 @@ function inBackground(c: Context<{ Bindings: Env }>, work: Promise<void>): void 
 }
 
 // Pages and the Worker sit on different origins (see the deploy job in
-// .github/workflows/ci.yml), so POST /api/guess is a cross-origin request with
-// a JSON content type: the browser preflights it. Hono sends no
-// Access-Control-Max-Age by default, which leaves browsers on their own
-// default of a few seconds — near enough one extra round trip per guess, on
-// the path the player is waiting on. A day (browsers clamp it to their own
-// maximum, 2h in Chromium) makes it one preflight per session instead.
+// .github/workflows/ci.yml). The game sends its JSON as text/plain, which
+// needs no preflight (postJson, src/api/base.ts), but a tab still running an
+// older build sends application/json, which the browser asks permission for.
+// Hono sends no Access-Control-Max-Age by default, which leaves browsers on
+// their own default of a few seconds — near enough one extra round trip per
+// guess. A day (browsers clamp it to their own maximum, 2h in Chromium)
+// makes it one preflight per session instead.
 const PREFLIGHT_MAX_AGE_SECONDS = 86_400;
 
 app.use("/api/*", cors({ maxAge: PREFLIGHT_MAX_AGE_SECONDS }));

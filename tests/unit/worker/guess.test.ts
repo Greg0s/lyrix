@@ -1013,7 +1013,8 @@ describe("malformed input", () => {
 });
 
 describe("CORS preflight", () => {
-  // Pages and the Worker are on different origins in production, so a guess is
+  // Pages and the Worker are on different origins in production, so a guess
+  // sent as application/json, as an older build's tab still does, is
   // preflighted. Without an explicit max-age the browser caches that preflight
   // for its own default of a few seconds, and the player pays an extra round
   // trip on most guesses.
@@ -1035,6 +1036,22 @@ describe("CORS preflight", () => {
     expect(Number(res.headers.get("access-control-max-age"))).toBeGreaterThanOrEqual(3600);
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(res.headers.get("access-control-allow-methods")).toContain("POST");
+  });
+
+  // What the game sends (postJson, src/api/base.ts): a type the browser asks no permission for.
+  it("reads a body sent as plain text, which needs no preflight", async () => {
+    const res = await app.request(
+      "/api/round/resume",
+      { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify({ states: "nope" }) },
+      env
+    );
+    const json = await app.request(
+      "/api/round/resume",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ states: "nope" }) },
+      env
+    );
+    expect(res.status).toBe(json.status);
+    expect(await res.text()).toBe(await json.text());
   });
 
   it("answers a preflight without needing the signing secret", async () => {
