@@ -131,6 +131,9 @@ function memoize(song: Song): Song {
  */
 const resolving = new Map<string, Promise<Song | null>>();
 
+/** The kept copies being read right now, by id: see keptSong. */
+const reading = new Map<string, Promise<Song | null>>();
+
 /**
  * Each day's song id, once known: read from (or written to) the SONGS
  * namespace once per isolate rather than on every round asked for.
@@ -141,6 +144,7 @@ const daySongIds = new Map<string, string>();
 export function resetSongMemo(): void {
   memoizedSongs.clear();
   resolving.clear();
+  reading.clear();
   daySongIds.clear();
 }
 
@@ -178,16 +182,29 @@ async function store(env: SongsEnv, key: string, value: string): Promise<void> {
   }
 }
 
-/** Null when LRCLIB has nothing usable for the entry; throws LrclibUnavailableError when it couldn't be asked. */
-async function resolve(id: string, entry: CatalogEntry, env: SongsEnv): Promise<Song | null> {
+async function readKeptSong(id: string, env: SongsEnv): Promise<Song | null> {
   const cached = await getCachedSong(id);
   if (cached) return memoize(cached);
-
   const stored = await storedSong(id, env);
-  if (stored) {
-    await putCachedSong(id, stored);
-    return memoize(stored);
+  if (!stored) return null;
+  await putCachedSong(id, stored);
+  return memoize(stored);
+}
+
+/** The copy of a song kept in the Cache API or in SONGS, if any: read once for whoever asks meanwhile. Never throws, never asks LRCLIB. */
+function keptSong(id: string, env: SongsEnv): Promise<Song | null> {
+  let pending = reading.get(id);
+  if (!pending) {
+    pending = readKeptSong(id, env).finally(() => reading.delete(id));
+    reading.set(id, pending);
   }
+  return pending;
+}
+
+/** Null when LRCLIB has nothing usable for the entry; throws LrclibUnavailableError when it couldn't be asked. */
+async function resolve(id: string, entry: CatalogEntry, env: SongsEnv): Promise<Song | null> {
+  const kept = await keptSong(id, env);
+  if (kept) return kept;
 
   const song = await resolveFromLrclib(entry);
   if (song) {
@@ -277,6 +294,11 @@ export async function pickOfDay(date: Date, env: SongsEnv = {}): Promise<DayPick
  */
 export async function getSongOfDay(date: Date = new Date(), env: SongsEnv = {}): Promise<Song> {
   const day = utcDay(date);
+  // On a cold isolate, the day's pin and its song were two KV reads one after
+  // the other. The pin is the rotation's pick on all but a day played by a
+  // spare, so the pick's kept copy is read at the same time.
+  const [expected] = catalogRotation(date);
+  if (env.SONGS && !daySongIds.has(day) && expected && !memoizedSongs.has(expected.id)) void keptSong(expected.id, env);
   const pinned = await pinnedSongId(day, env);
   if (pinned !== null) {
     const song = await getSongById(pinned, env);

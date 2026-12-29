@@ -24,6 +24,7 @@ import {
 } from "./round";
 import { roomRoutes, type RoomsEnv } from "./roomRoutes";
 import { getSongById, getSongOfDay, SongUnavailableError, type SongsEnv } from "./songs";
+import { warmSimilarityTable } from "./similarity";
 import { hintProgressOf, mergedMissed, openState, progressAfterGuess, type HintProgress } from "./state";
 import { visitRoutes } from "./visit";
 
@@ -45,13 +46,28 @@ function songUnavailable(c: Context<{ Bindings: Env }>, error: unknown): Respons
   return c.json({ error: "the song is unavailable, try again" }, 503);
 }
 
+/**
+ * Lets `work`, which never throws, go on once the request is answered. There
+ * is no execution context under plain Node (the tests): it runs all the same.
+ */
+function inBackground(c: Context<{ Bindings: Env }>, work: Promise<void>): void {
+  let context;
+  try {
+    context = c.executionCtx;
+  } catch {
+    return;
+  }
+  context.waitUntil(work);
+}
+
 // Pages and the Worker sit on different origins (see the deploy job in
-// .github/workflows/ci.yml), so POST /api/guess is a cross-origin request with
-// a JSON content type: the browser preflights it. Hono sends no
-// Access-Control-Max-Age by default, which leaves browsers on their own
-// default of a few seconds — near enough one extra round trip per guess, on
-// the path the player is waiting on. A day (browsers clamp it to their own
-// maximum, 2h in Chromium) makes it one preflight per session instead.
+// .github/workflows/ci.yml). The game sends its JSON as text/plain, which
+// needs no preflight (postJson, src/api/base.ts), but a tab still running an
+// older build sends application/json, which the browser asks permission for.
+// Hono sends no Access-Control-Max-Age by default, which leaves browsers on
+// their own default of a few seconds — near enough one extra round trip per
+// guess. A day (browsers clamp it to their own maximum, 2h in Chromium)
+// makes it one preflight per session instead.
 const PREFLIGHT_MAX_AGE_SECONDS = 86_400;
 
 app.use("/api/*", cors({ maxAge: PREFLIGHT_MAX_AGE_SECONDS }));
@@ -92,6 +108,8 @@ app.get("/api/round", async (c) => {
   } catch (error) {
     return songUnavailable(c, error);
   }
+  // The first word tried is a few seconds away, and most miss: their song's table is ready by then.
+  inBackground(c, warmSimilarityTable(c.env, song.id));
   return c.body(await freshRoundBody(song, c.env, day), 200, { "Content-Type": "application/json" });
 });
 
@@ -139,6 +157,7 @@ app.post("/api/round/resume", async (c) => {
   if (opened.some((payload) => payload.songId !== first.songId || payload.day !== day)) {
     return c.json({ error: "those states are not of the same round" }, 400);
   }
+  inBackground(c, warmSimilarityTable(c.env, first.songId));
 
   let song;
   try {
@@ -186,6 +205,8 @@ app.post("/api/guess", async (c) => {
     return c.json({ error: "invalid or expired round state" }, 400);
   }
 
+  // A cold isolate has neither the song nor its table: read together, not one after the other.
+  inBackground(c, warmSimilarityTable(c.env, payload.songId));
   let song;
   try {
     song = await getSongById(payload.songId, c.env);

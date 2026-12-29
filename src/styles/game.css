@@ -622,6 +622,19 @@
   padding-top: clamp(24px, 4vw, 36px);
 }
 
+/*
+ * Sections and lines each stack on their own (`isolation`). Every hidden word
+ * is a positioned bar, some 300 of them: without it they all belonged to one
+ * stacking context, which the browser re-sorted and repainted whole for each
+ * word found. On a phone, a found word cost twice the main thread's time
+ * (tests/unit/ci/lyricsStacking.test.ts). A bar's tip still shows over the
+ * lines above it.
+ */
+.lyrix-section,
+.lyrix-lyric-line {
+  isolation: isolate;
+}
+
 .lyrix-section {
   display: flex;
   flex-direction: column;
@@ -3692,6 +3705,7 @@ a.lyrix-day-step:hover {
   margin: 0 0 16px;
   font-family: var(--font-display);
   font-size: 1.5rem;
+  font-weight: 800;
   color: var(--color-ink);
 }
 
@@ -3699,6 +3713,7 @@ a.lyrix-day-step:hover {
   margin: 32px 0 8px;
   font-family: var(--font-display);
   font-size: 1.125rem;
+  font-weight: 800;
   color: var(--color-ink);
 }
 
@@ -3806,6 +3821,7 @@ a.lyrix-day-step:hover {
   margin: 0 0 6px;
   font-family: var(--font-display);
   font-size: 1.15rem;
+  font-weight: 800;
   line-height: 1.25;
 }
 
@@ -3947,6 +3963,7 @@ a.lyrix-day-step:hover {
   margin: 0 0 6px;
   font-family: var(--font-display);
   font-size: 1.15rem;
+  font-weight: 800;
   line-height: 1.2;
 }
 
