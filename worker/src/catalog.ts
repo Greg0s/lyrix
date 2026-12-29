@@ -157,6 +157,37 @@ const JANUARY_2027: readonly CatalogEntry[] = [
   { id: "je-te-promets", artist: "Johnny Hallyday", title: "Je te promets" },
 ];
 
+const FEBRUARY_2027: readonly CatalogEntry[] = [
+  { id: "tombe-la-neige", artist: "Salvatore Adamo", title: "Tombe la neige" },
+  { id: "la-symphonie-des-eclairs", artist: "Zaho de Sagazan", title: "La Symphonie des éclairs" },
+  { id: "couleur-menthe-a-leau", artist: "Eddy Mitchell", title: "Couleur menthe à l'eau" },
+  { id: "jtemmene-au-vent", artist: "Louise Attaque", title: "J't'emmène au vent" },
+  { id: "chanson-sur-ma-drole-de-vie", artist: "Véronique Sanson", title: "Chanson sur ma drôle de vie" },
+  { id: "sur-ma-route", artist: "Black M", title: "Sur ma route" },
+  { id: "les-amoureux-des-bancs-publics", artist: "Georges Brassens", title: "Les Amoureux des bancs publics" },
+  { id: "ten-va-pas", artist: "Elsa", title: "T'en va pas" },
+  { id: "tata-yoyo", artist: "Annie Cordy", title: "Tata Yoyo" },
+  { id: "caravane", artist: "Raphaël", title: "Caravane" },
+  { id: "il-venait-davoir-18-ans", artist: "Dalida", title: "Il venait d'avoir 18 ans" },
+  { id: "petit-frere", artist: "IAM", title: "Petit frère" },
+  { id: "bruxelles-je-taime", artist: "Angèle", title: "Bruxelles je t'aime" },
+  { id: "besoin-de-rien-envie-de-toi", artist: "Peter & Sloane", title: "Besoin de rien, envie de toi" },
+  { id: "le-deserteur", artist: "Boris Vian", title: "Le Déserteur" },
+  { id: "le-chemin", artist: "Kyo", title: "Le Chemin" },
+  { id: "la-boite-de-jazz", artist: "Michel Jonasz", title: "La Boîte de jazz" },
+  { id: "comme-des-enfants", artist: "Cœur de pirate", title: "Comme des enfants" },
+  { id: "prendre-un-enfant", artist: "Yves Duteil", title: "Prendre un enfant" },
+  { id: "en-rouge-et-noir", artist: "Jeanne Mas", title: "En rouge et noir" },
+  { id: "san-francisco", artist: "Maxime Le Forestier", title: "San Francisco" },
+  { id: "sensualite", artist: "Axelle Red", title: "Sensualité" },
+  { id: "basique", artist: "Orelsan", title: "Basique" },
+  { id: "la-mer", artist: "Charles Trenet", title: "La Mer" },
+  { id: "voyage-voyage", artist: "Desireless", title: "Voyage voyage" },
+  { id: "le-diner", artist: "Bénabar", title: "Le Dîner" },
+  { id: "je-suis-malade", artist: "Serge Lama", title: "Je suis malade" },
+  { id: "pendant-que-les-champs-brulent", artist: "Niagara", title: "Pendant que les champs brûlent" },
+];
+
 /**
  * Which list plays when, keyed by UTC month (YYYY-MM), in order and with no
  * month missing from the first one on. The archives replay any of the last 30
@@ -167,6 +198,7 @@ export const months: Readonly<Record<string, readonly CatalogEntry[]>> = {
   "2026-11": NOVEMBER_2026,
   "2026-12": DECEMBER_2026,
   "2027-01": JANUARY_2027,
+  "2027-02": FEBRUARY_2027,
 };
 
 /**
