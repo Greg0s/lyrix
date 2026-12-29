@@ -171,7 +171,7 @@ export const SONG_FACTS: Readonly<Record<string, SongFacts>> = {
   "tombe-la-neige": { year: 1963, artist: "man", origin: "be", style: "Variété" },
   "la-symphonie-des-eclairs": { year: 2023, artist: "woman", origin: "fr", style: "Pop" },
   "couleur-menthe-a-leau": { year: 1980, artist: "man", origin: "fr", style: "Variété" },
-  "jtemmene-au-vent": { year: 1997, artist: "group", origin: "fr", style: "Rock" },
+  "lautre-finistere": { year: 1992, artist: "group", origin: "fr", style: "Pop" },
   "chanson-sur-ma-drole-de-vie": { year: 1972, artist: "woman", origin: "fr", style: "Pop" },
   "sur-ma-route": { year: 2014, artist: "man", origin: "fr", style: "Rap" },
   "les-amoureux-des-bancs-publics": { year: 1953, artist: "man", origin: "fr", style: "Chanson" },

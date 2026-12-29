@@ -161,7 +161,7 @@ const FEBRUARY_2027: readonly CatalogEntry[] = [
   { id: "tombe-la-neige", artist: "Salvatore Adamo", title: "Tombe la neige" },
   { id: "la-symphonie-des-eclairs", artist: "Zaho de Sagazan", title: "La Symphonie des éclairs" },
   { id: "couleur-menthe-a-leau", artist: "Eddy Mitchell", title: "Couleur menthe à l'eau" },
-  { id: "jtemmene-au-vent", artist: "Louise Attaque", title: "J't'emmène au vent" },
+  { id: "lautre-finistere", artist: "Les Innocents", title: "L'Autre Finistère" },
   { id: "chanson-sur-ma-drole-de-vie", artist: "Véronique Sanson", title: "Chanson sur ma drôle de vie" },
   { id: "sur-ma-route", artist: "Black M", title: "Sur ma route" },
   { id: "les-amoureux-des-bancs-publics", artist: "Georges Brassens", title: "Les Amoureux des bancs publics" },
