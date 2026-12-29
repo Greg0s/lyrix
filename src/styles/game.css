@@ -622,6 +622,19 @@
   padding-top: clamp(24px, 4vw, 36px);
 }
 
+/*
+ * Sections and lines each stack on their own (`isolation`). Every hidden word
+ * is a positioned bar, some 300 of them: without it they all belonged to one
+ * stacking context, which the browser re-sorted and repainted whole for each
+ * word found. On a phone, a found word cost twice the main thread's time
+ * (tests/unit/ci/lyricsStacking.test.ts). A bar's tip still shows over the
+ * lines above it.
+ */
+.lyrix-section,
+.lyrix-lyric-line {
+  isolation: isolate;
+}
+
 .lyrix-section {
   display: flex;
   flex-direction: column;
