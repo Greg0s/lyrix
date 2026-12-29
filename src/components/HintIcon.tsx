@@ -1,7 +1,8 @@
+import type { ReactElement } from "react";
 import type { HintChoice } from "../game/types";
 
 /** Each hint's pictogram, drawn in the current colour: a calendar, a microphone, a note, a speaker for the extract. */
-export function HintIcon({ id }: { id: HintChoice }) {
+export function HintIcon({ id }: { id: HintChoice }): ReactElement {
   return (
     <svg
       width="16"
@@ -40,7 +41,7 @@ export function HintIcon({ id }: { id: HintChoice }) {
   );
 }
 
-export function LockIcon() {
+export function LockIcon(): ReactElement {
   return (
     <svg
       width="14"
@@ -60,7 +61,7 @@ export function LockIcon() {
 }
 
 /** The dock's light bulb, before "Un indice est débloqué". */
-export function BulbIcon() {
+export function BulbIcon(): ReactElement {
   return (
     <svg
       width="16"

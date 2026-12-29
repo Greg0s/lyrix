@@ -44,7 +44,8 @@ describe("the invite page", () => {
 
   it("stays out of search results, and leaves structured data to the home page", () => {
     expect(meta(html, "robots")).toBe("noindex");
-    expect(html).toContain(`<link rel="canonical" href="${SITE}" />`);
+    // A canonical link to the home page on a noindex page could carry the noindex over to it.
+    expect(html).not.toContain('rel="canonical"');
     expect(html).not.toContain("application/ld+json");
   });
 

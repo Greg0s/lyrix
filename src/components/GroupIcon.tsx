@@ -1,5 +1,6 @@
+import type { ReactElement } from "react";
 /** Two people: the multiplayer mark, used on the header button and the "Chercher à plusieurs" card. */
-export function GroupIcon() {
+export function GroupIcon(): ReactElement {
   return (
     <svg
       width="18"

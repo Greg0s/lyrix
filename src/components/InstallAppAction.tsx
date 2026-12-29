@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { EVENTS, SIGNALS, signal, track } from "../analytics";
 import { promptInstall, useInstallMode } from "../install";
 import { IosInstallSteps } from "./InstallIcons";
@@ -8,7 +8,7 @@ import { IosInstallSteps } from "./InstallIcons";
  * or not, said no before or not: wherever the browser can install Lyrix and it
  * isn't the installed app already. Safari on iOS gets its two taps instead.
  */
-export function InstallAppAction() {
+export function InstallAppAction(): ReactElement | null {
   const mode = useInstallMode();
   const [steps, setSteps] = useState(false);
   if (mode !== "prompt" && mode !== "ios") return null;

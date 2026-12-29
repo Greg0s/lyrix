@@ -11,6 +11,7 @@ import {
   numberHint,
   parseSimilarityTable,
   proximityHint,
+  readStoredTable,
   resetSimilarityMemo,
   scoreFromTable,
   SIMILARITY_TABLE_VERSION,
@@ -18,6 +19,7 @@ import {
   type SimilarityKv,
   type SimilarityTable,
   TABLE_MEMO_TTL_MS,
+  type TableReader,
 } from "../../../worker/src/similarity";
 import { encodeNear, type ReadableNear } from "./similarityTableFixture";
 
@@ -48,13 +50,12 @@ function table(scores: Record<string, number>, near: ReadableNear = {}, target: 
 }
 
 function parsed(scores: Record<string, number>, near: ReadableNear = {}): SimilarityTable | null {
-  return parseSimilarityTable({
-    version: SIMILARITY_TABLE_VERSION,
-    songId: song.id,
-    model: "test-model",
-    scores,
-    ...encodeNear(near),
-  });
+  return parseSimilarityTable(JSON.parse(table(scores, near)) as unknown);
+}
+
+/** A stored table as the Worker reads it. */
+function stored(scores: Record<string, number>, near: ReadableNear = {}): TableReader | null {
+  return readStoredTable(table(scores, near));
 }
 
 function fakeKv(entries: Record<string, string>): SimilarityKv {
@@ -127,8 +128,69 @@ describe("parseSimilarityTable", () => {
   });
 });
 
+describe("readStoredTable", () => {
+  // Words that start, end, or hold one another, and what a key may hold besides letters.
+  const scores = { mer: 12, amer: 55, "mer-ci": 7, amertume: 0, "aujourd'hui": 41, targets: 3, near: 100, "l": 9 };
+  const near = { amer: { pluie: 55, orage: 41 }, mer: { pluie: 40 }, "aujourd'hui": { orage: 41 } };
+
+  it("answers every word as the parsed table does, and nothing for the others", () => {
+    const raw = table(scores, near);
+    const read = readStoredTable(raw);
+    const whole = JSON.parse(raw) as SimilarityTable;
+    expect(read?.songId).toBe(song.id);
+    expect(read?.model).toBe("test-model");
+    expect(read?.targets).toEqual(whole.targets);
+    for (const key of [...Object.keys(scores), "me", "er", "merc", "ci", "", "0", "pluie", '"mer', 'mer":12,"amer', "\\"]) {
+      expect(read?.score(key), key).toEqual(whole.scores[key]);
+      expect(read?.near(key), key).toEqual(whole.near[key]);
+    }
+  });
+
+  it("reads a table with nothing in it", () => {
+    const read = readStoredTable(table({}));
+    expect(read?.targets).toEqual([]);
+    expect(read?.score("mer")).toBeUndefined();
+    expect(read?.near("mer")).toBeUndefined();
+  });
+
+  it("still reads a table laid out another way, and refuses what is no table of this version", () => {
+    const whole = JSON.parse(table(scores, near)) as SimilarityTable;
+    const { version, songId, ...rest } = whole;
+    for (const raw of [JSON.stringify(whole, null, 2), JSON.stringify({ ...rest, songId, version })]) {
+      expect(readStoredTable(raw)?.score("amer")).toBe(55);
+      expect(readStoredTable(raw)?.near("amer")).toEqual(whole.near.amer);
+    }
+    expect(readStoredTable(JSON.stringify({ ...whole, version: SIMILARITY_TABLE_VERSION - 1 }))).toBeNull();
+    expect(readStoredTable(JSON.stringify({ ...whole, targets: ["pluie", 3] }))).toBeNull();
+    // Cut short on its way to the namespace.
+    expect(readStoredTable(table(scores, near).slice(0, -20))).toBeNull();
+    expect(readStoredTable("")).toBeNull();
+  });
+
+  // JSON.parse of a production table took about 33 ms of CPU, on a plan that
+  // allows a request 10: the first missed guess of every isolate paid it.
+  it("never parses the table as a whole, neither to open it nor to look words up", () => {
+    const words = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`mot${i}`, i % 60]));
+    const placed = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`mot${i}`, { pluie: 50 }]));
+    const raw = table(words, placed);
+    const parse = vi.spyOn(JSON, "parse");
+    let longest: number;
+    try {
+      const read = readStoredTable(raw);
+      expect(read?.score("mot4999")).toBe(4999 % 60);
+      expect(read?.near("mot999")).toEqual([0, 50]);
+      expect(read?.score("inconnu")).toBeUndefined();
+      expect(parse).toHaveBeenCalled();
+      longest = Math.max(...parse.mock.calls.map(([text]) => text.length));
+    } finally {
+      parse.mockRestore();
+    }
+    expect(longest).toBeLessThan(100);
+  });
+});
+
 describe("scoreFromTable", () => {
-  const scored = parsed({ orage: 42, pluie: 200, vent: Number.NaN });
+  const scored = stored({ orage: 42, pluie: 200, vent: Number.NaN });
 
   it("returns the stored score", () => {
     expect(scoreFromTable(scored, "orage")).toBe(42);
@@ -158,14 +220,14 @@ describe("scoreFromTable", () => {
 
 describe("nearTargetsFromTable", () => {
   it("names the song words a word is close to, in the table's order", () => {
-    expect(nearTargetsFromTable(parsed({}, { averse: { pluie: 72, orage: 41 } }), "averse")).toEqual([
+    expect(nearTargetsFromTable(stored({}, { averse: { pluie: 72, orage: 41 } }), "averse")).toEqual([
       { target: "pluie", score: 72 },
       { target: "orage", score: 41 },
     ]);
   });
 
   it("has nothing for a word without placements, or without a table", () => {
-    expect(nearTargetsFromTable(parsed({ tracteur: 9 }), "tracteur")).toEqual([]);
+    expect(nearTargetsFromTable(stored({ tracteur: 9 }), "tracteur")).toEqual([]);
     expect(nearTargetsFromTable(null, "averse")).toEqual([]);
   });
 });
@@ -174,7 +236,7 @@ describe("nearSlotsFromTable", () => {
   const nothingFound = new Set<string>();
 
   it("points at every position of every song word the guess is close to, in reading order", () => {
-    const close = parsed({}, { averse: { pluie: 72, orage: 41 } });
+    const close = stored({}, { averse: { pluie: 72, orage: 41 } });
     expect(nearSlotsFromTable(close, "averse", song, nothingFound)).toEqual([
       { position: 0, score: 41 },
       { position: 2, score: 72 },
@@ -184,7 +246,7 @@ describe("nearSlotsFromTable", () => {
   });
 
   it("leaves out the words the player has already found", () => {
-    const close = parsed({}, { averse: { pluie: 72, orage: 41 } });
+    const close = stored({}, { averse: { pluie: 72, orage: 41 } });
     expect(nearSlotsFromTable(close, "averse", song, new Set(["pluie"]))).toEqual([
       { position: 0, score: 41 },
       { position: 5, score: 41 },
@@ -192,7 +254,7 @@ describe("nearSlotsFromTable", () => {
   });
 
   it("drops a pair below the placement threshold, even when the table kept it", () => {
-    const close = parsed({}, { averse: { pluie: NEAR_SCORE - 1, orage: NEAR_SCORE } });
+    const close = stored({}, { averse: { pluie: NEAR_SCORE - 1, orage: NEAR_SCORE } });
     expect(nearSlotsFromTable(close, "averse", song, nothingFound)).toEqual([
       { position: 0, score: NEAR_SCORE },
       { position: 5, score: NEAR_SCORE },
@@ -200,18 +262,18 @@ describe("nearSlotsFromTable", () => {
   });
 
   it("skips a song word the lyrics no longer hold", () => {
-    const close = parsed({}, { averse: { grele: 80 } });
+    const close = stored({}, { averse: { grele: 80 } });
     expect(nearSlotsFromTable(close, "averse", song, nothingFound)).toEqual([]);
   });
 
   it("has nothing for a word without placements, or without a table", () => {
-    const close = parsed({ tracteur: 9 }, { averse: { pluie: 72 } });
+    const close = stored({ tracteur: 9 }, { averse: { pluie: 72 } });
     expect(nearSlotsFromTable(close, "tracteur", song, nothingFound)).toEqual([]);
     expect(nearSlotsFromTable(null, "averse", song, nothingFound)).toEqual([]);
   });
 
   it("survives malformed placements", () => {
-    const close = parseSimilarityTable({
+    const close = readStoredTable(JSON.stringify({
       version: SIMILARITY_TABLE_VERSION,
       songId: song.id,
       model: "test-model",
@@ -227,19 +289,19 @@ describe("nearSlotsFromTable", () => {
         virgule: [0.5, 72],
         orphelin: [0],
       },
-    });
+    }));
     for (const key of ["objet", "texte", "chaine", "nan", "horsliste", "negatif", "virgule", "orphelin"]) {
       expect(nearSlotsFromTable(close, key, song, nothingFound)).toEqual([]);
     }
   });
 
   it("clamps an out-of-range score", () => {
-    const close = parsed({}, { averse: { pluie: 250 } });
+    const close = stored({}, { averse: { pluie: 250 } });
     expect(nearSlotsFromTable(close, "averse", song, nothingFound).map((slot) => slot.score)).toEqual([100, 100]);
   });
 
   it("does not mistake an inherited Object property for placements", () => {
-    const close = parsed({}, { averse: { pluie: 72 } });
+    const close = stored({}, { averse: { pluie: 72 } });
     expect(nearSlotsFromTable(close, "constructor", song, nothingFound)).toEqual([]);
     expect(nearSlotsFromTable(close, "tostring", song, nothingFound)).toEqual([]);
     expect(nearSlotsFromTable(close, "__proto__", song, nothingFound)).toEqual([]);
@@ -278,7 +340,7 @@ describe("numberHint", () => {
 describe("loadSimilarityTable", () => {
   it("reads the table stored for the song being played", async () => {
     const env: SimilarityEnv = { SIMILARITY: fakeKv({ [song.id]: table({ orage: 42 }) }) };
-    expect((await loadSimilarityTable(env, song))?.scores.orage).toBe(42);
+    expect((await loadSimilarityTable(env, song))?.score("orage")).toBe(42);
   });
 
   it("returns null when the namespace isn't bound", async () => {
@@ -309,7 +371,7 @@ describe("loadSimilarityTable", () => {
       .mockResolvedValue(table({ orage: 42 }));
     const env: SimilarityEnv = { SIMILARITY: { get } };
     expect(await loadSimilarityTable(env, song)).toBeNull();
-    expect((await loadSimilarityTable(env, song))?.scores.orage).toBe(42);
+    expect((await loadSimilarityTable(env, song))?.score("orage")).toBe(42);
     expect(get).toHaveBeenCalledTimes(2);
     warn.mockRestore();
   });
@@ -332,8 +394,8 @@ describe("loadSimilarityTable", () => {
     };
     const loaded = await loadSimilarityTable(env, song);
     expect(loaded?.model).toBe("test-model");
-    expect(loaded?.scores.chanson).toBe(7);
-    expect(loaded?.near).toEqual({});
+    expect(loaded?.score("chanson")).toBe(7);
+    expect(loaded?.targets).toEqual([]);
   });
 });
 
@@ -354,8 +416,8 @@ describe("proximityHint", () => {
   });
 
   // A production table holds tens of thousands of entries, and it used to be
-  // read from KV and JSON.parsed again on every single guess of the day.
-  it("parses the table once, then answers later guesses from the isolate", async () => {
+  // read from KV again on every single guess of the day.
+  it("reads the table once, then answers later guesses from the isolate", async () => {
     const get = vi.fn(async () => table({ averse: 72, orage: 40 }, { averse: { pluie: 72 } }));
     const env: SimilarityEnv = { SIMILARITY: { get } };
 

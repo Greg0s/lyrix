@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useBackCloses } from "../hooks/useBackCloses";
 import { useSheetDrag } from "../hooks/useSheetDrag";
 
@@ -28,7 +28,7 @@ interface ModalProps {
  * sheet also when a finger pulls it down off the screen.
  * Mount it only while it is open; it takes focus when it mounts.
  */
-export function Modal({ title, onClosed, size = "narrow", variant, children }: ModalProps) {
+export function Modal({ title, onClosed, size = "narrow", variant, children }: ModalProps): ReactElement | null {
   const [closing, setClosing] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);

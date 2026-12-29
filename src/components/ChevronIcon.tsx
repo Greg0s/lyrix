@@ -1,5 +1,6 @@
+import type { ReactElement } from "react";
 /** A chevron pointing back (previous day, back to a screen) or forward (next day, play). */
-export function ChevronIcon({ direction, size = 18 }: { direction: "back" | "forward"; size?: number }) {
+export function ChevronIcon({ direction, size = 18 }: { direction: "back" | "forward"; size?: number }): ReactElement {
   return (
     <svg
       width={size}

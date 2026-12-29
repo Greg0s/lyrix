@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DisplayToken, RoundView } from "../../../src/game/types";
-import type { TriedWord } from "../../../src/hooks/useGame";
+import type { TriedWord } from "../../../src/hooks/gameTypes";
 import {
   clearGroupSnapshot,
   flushSavedRound,

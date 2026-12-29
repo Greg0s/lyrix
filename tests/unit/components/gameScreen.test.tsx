@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,6 +40,8 @@ const { OFFLINE_MESSAGE } = await import("../../../src/pwa");
 const { prefetchTodayRound, takePrefetchedRound } = await import("../../../src/roundPrefetch");
 const { PEEK_FADE_MS, PEEK_SHOW_MS } = await import("../../../src/components/WordToken");
 const { useGame } = await import("../../../src/hooks/useGame");
+const { ROUND_HEADING, roundHeading } = await import("../../../src/routes");
+const index = readFileSync(resolve(__dirname, "../../../index.html"), "utf8");
 
 function tokens(text: string, revealed = false) {
   return text.split(" ").flatMap((word, index) => {
@@ -119,6 +123,24 @@ describe("typing a guess", () => {
 
     expect(screen.getByText("Couplet 1")).toBeTruthy();
     expect(screen.getAllByText("_______").length).toBeGreaterThan(0);
+  });
+});
+
+// The round's only h1 used to be the song's title, hidden: "mot caché,
+// 2 lettres…" was the page's heading to a search engine rendering it and to a
+// screen reader listing headings.
+describe("the round's page heading", () => {
+  it("names the game, and the hidden title comes under it", async () => {
+    await mountGame();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+    expect(headings.map((heading) => heading.textContent)).toEqual([ROUND_HEADING]);
+    expect(index).toContain(`<h1 class="lyrix-static-title">${ROUND_HEADING}</h1>`);
+    expect(document.querySelector(".lyrix-title-line")?.tagName).toBe("H2");
+  });
+
+  it("names the day on a day of the archives", () => {
+    expect(roundHeading("2026-11-03")).toBe("Lyrix, la chanson du mardi 3 novembre");
   });
 });
 
