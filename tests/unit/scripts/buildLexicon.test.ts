@@ -1,11 +1,21 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LEXICON_MODULE, lexiconKeys, lexiconSource, parseExtraWords } from "../../../scripts/build-lexicon";
+import { LEXICON_FILE, lexiconKeys, lexiconText, parseExtraWords } from "../../../scripts/build-lexicon";
 
 describe("the lexicon", () => {
   it("is embedded in the Worker in step with its sources (npm run lexicon:build)", () => {
-    const written = readFileSync(LEXICON_MODULE, "utf8").replace(/\r\n/g, "\n");
-    expect(written === lexiconSource()).toBe(true);
+    const written = readFileSync(LEXICON_FILE, "utf8").replace(/\r\n/g, "\n");
+    expect(written === lexiconText()).toBe(true);
+  });
+
+  // As a string in a script, its 3.6 MB were compiled as code by every cold
+  // isolate: some 30 ms before the Worker could answer its first request.
+  it("reaches the Worker as a text module, never as a script", () => {
+    expect(LEXICON_FILE).toMatch(/\.txt$/);
+    const scripts = readdirSync("worker/src").filter((name) => name.endsWith(".ts"));
+    expect(scripts.length).toBeGreaterThan(0);
+    expect(scripts.filter((name) => statSync(join("worker/src", name)).size > 100_000)).toEqual([]);
   });
 
   it("reads the curated words one per line, comments and blank lines left out", () => {

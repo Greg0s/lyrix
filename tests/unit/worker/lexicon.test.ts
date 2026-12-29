@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { guessKey } from "../../../src/game/normalize";
 import { inLexicon, isKnownWord } from "../../../worker/src/lexicon";
+import { KNOWN_MISSES } from "./knownMisses";
 
 describe("inLexicon", () => {
   const small = "\nabricot\nbanane\ncerise\n";
@@ -26,6 +27,11 @@ describe("inLexicon", () => {
     for (const typed of ["meuf", "kiffer", "wesh", "ok", "Marseille", "Juliette", "yeah", "baby"]) {
       expect(inLexicon(guessKey(typed)), typed).toBe(true);
     }
+  });
+
+  it("knows every word the tests miss with (knownMisses.ts)", () => {
+    expect(new Set(KNOWN_MISSES).size).toBe(KNOWN_MISSES.length);
+    expect(KNOWN_MISSES.filter((word) => !inLexicon(word))).toEqual([]);
   });
 
   it("doesn't know what is no word", () => {
