@@ -16,8 +16,8 @@ import { replaceOnce, setMeta, SITE } from "./htmlPage";
  * and `noindex, follow`: never listed, its links still followed. Emitted as
  * `<name>.html`, which Cloudflare Pages serves at `/<name>` (its pretty URLs),
  * like the rules' page (rulesPage.ts). A day of the archives
- * (`/archives/<day>`) has no file to answer it: public/_headers sends it the
- * same `noindex` as a header.
+ * (`/archives/<day>`) is answered by the archives' page (ARCHIVE_DAY_PAGE),
+ * and public/_headers sends it the same `noindex` as a header too.
  */
 
 interface UnlistedPage {
@@ -92,6 +92,34 @@ export function unlistedPageHtml(indexHtml: string, page: UnlistedPage): string 
   return html;
 }
 
+/**
+ * A day of the archives (`/archives/<day>`): Pages' SPA fallback answered it
+ * with index.html, whose canonical link names the home page, while
+ * public/_headers sends it `noindex`. A noindex page whose canonical link
+ * names another asks a search engine to treat the two as one, and it may
+ * carry the noindex over to the home page. So a day is answered by the
+ * archives' own page (canonical at /archives, itself noindex) through a
+ * public/_redirects rewrite to a directory of its own, as invite links are:
+ * a rewrite to an `.html` file would be redirected by Pages' pretty URLs.
+ */
+export const ARCHIVE_DAY_PAGE = {
+  file: "archive-day/index.html",
+  rewriteTo: "/archive-day/",
+} as const;
+
+const ARCHIVE_DAY_PATH = /^\/archives\/[^/]+$/;
+
+function archivesPage(): UnlistedPage {
+  const page = UNLISTED_PAGES.find((candidate) => candidate.route === ARCHIVES);
+  if (!page) throw new Error("the archives' page is missing from UNLISTED_PAGES");
+  return page;
+}
+
+/** index.html, as a day of the archives: the archives' page. */
+export function archiveDayPageHtml(indexHtml: string): string {
+  return unlistedPageHtml(indexHtml, archivesPage());
+}
+
 /** Emits these pages with the build, and serves them in dev at their addresses. */
 export function unlistedPagesPlugin(): Plugin {
   return {
@@ -103,6 +131,7 @@ export function unlistedPagesPlugin(): Plugin {
       handler(html, context) {
         if (!context.server) return html;
         const path = (context.originalUrl ?? context.path).split(/[?#]/)[0].replace(/\/+$/, "");
+        if (ARCHIVE_DAY_PATH.test(path)) return archiveDayPageHtml(html);
         const page = UNLISTED_PAGES.find((candidate) => routePath(candidate.route) === path);
         return page ? unlistedPageHtml(html, page) : html;
       },
@@ -114,6 +143,7 @@ export function unlistedPagesPlugin(): Plugin {
       for (const page of UNLISTED_PAGES) {
         this.emitFile({ type: "asset", fileName: unlistedPageFile(page), source: unlistedPageHtml(source, page) });
       }
+      this.emitFile({ type: "asset", fileName: ARCHIVE_DAY_PAGE.file, source: archiveDayPageHtml(source) });
     },
   };
 }

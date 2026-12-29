@@ -7,6 +7,7 @@ import {
   GUESS_TIMEOUT_MS,
   isNoHintAudio,
   NoHintAudioError,
+  postJson,
   ROUND_LOAD_TIMEOUT_MS,
   UnknownWordError,
   withTimeout,
@@ -49,12 +50,7 @@ export function resumeRound(states: readonly string[], day: string, signal?: Abo
   return withTimeout(
     ROUND_LOAD_TIMEOUT_MS,
     async (timed) => {
-      const response = await fetch(`${API_BASE}/api/round/resume`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ states, day }),
-        signal: timed,
-      });
+      const response = await postJson(`${API_BASE}/api/round/resume`, { states, day }, timed);
       return parseJsonResponse<RoundView>(response);
     },
     signal
@@ -68,12 +64,7 @@ export function resumeRound(states: readonly string[], day: string, signal?: Abo
  */
 export function revealHint(state: string, hint: HintChoice): Promise<HintAnswer> {
   return withTimeout(GUESS_TIMEOUT_MS, async (signal) => {
-    const response = await fetch(`${API_BASE}/api/round/hint`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state, hint }),
-      signal,
-    });
+    const response = await postJson(`${API_BASE}/api/round/hint`, { state, hint }, signal);
     return parseJsonResponse<HintAnswer>(response);
   });
 }
@@ -87,12 +78,7 @@ export function revealHint(state: string, hint: HintChoice): Promise<HintAnswer>
  */
 export function submitGuess(state: string, word: string): Promise<GuessAnswer> {
   return withTimeout(GUESS_TIMEOUT_MS, async (signal) => {
-    const response = await fetch(`${API_BASE}/api/guess`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state, word, delta: true }),
-      signal,
-    });
+    const response = await postJson(`${API_BASE}/api/guess`, { state, word, delta: true }, signal);
     return parseJsonResponse<GuessAnswer>(response);
   });
 }

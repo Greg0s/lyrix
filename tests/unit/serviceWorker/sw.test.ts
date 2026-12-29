@@ -126,14 +126,37 @@ afterEach(() => {
 });
 
 describe("the service worker", () => {
-  it("keeps this build's files on install, fetched past the HTTP cache, then takes over at once", async () => {
+  it("keeps this build's files on install, then takes over at once", async () => {
     await lifecycle("install");
 
     expect([...(storage.caches.get(SHELL_CACHE)?.entries.keys() ?? [])].sort()).toEqual(
       PRECACHE.urls.map((url) => absolute(url)).sort()
     );
-    for (const url of PRECACHE.urls) expect(fetchMock).toHaveBeenCalledWith(url, { cache: "reload" });
     expect(scope.skipWaiting).toHaveBeenCalledOnce();
+  });
+
+  // Fetched past the HTTP cache like the others, the scripts, styles and fonts
+  // the page had just loaded were downloaded a second time on a first visit.
+  it("takes a file named after its content from the HTTP cache, any other past it", async () => {
+    await lifecycle("install");
+
+    expect(fetchMock.mock.calls).toEqual([
+      ["/", { cache: "reload" }],
+      ["/assets/index-abc.js"],
+      ["/icon-192.png", { cache: "reload" }],
+    ]);
+  });
+
+  it("asks again for a script the HTTP cache holds a page for", async () => {
+    // The SPA fallback answers a file not deployed yet with index.html, a 200 kept for a year.
+    fetchMock.mockImplementationOnce(async () => new Response("shell"));
+    fetchMock.mockImplementationOnce(
+      async () => new Response("<!doctype html>", { headers: { "content-type": "text/html; charset=utf-8" } })
+    );
+    await lifecycle("install");
+
+    const kept = storage.caches.get(SHELL_CACHE)?.entries.get(absolute("/assets/index-abc.js"));
+    expect(await kept?.clone().text()).toBe("console.log('app')");
   });
 
   it("fails its install when a file is missing, so the version before stays in charge", async () => {

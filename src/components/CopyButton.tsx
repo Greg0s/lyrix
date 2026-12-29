@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { track, type TrackedEvent } from "../analytics";
 
 /** How long "Copié !" stays up before the button reads its label again. */
@@ -73,7 +73,7 @@ function canShare(): boolean {
 }
 
 /** Copies a value to the clipboard (or shares it, on a phone), and says so for a moment. */
-export function CopyButton({ value, label, tone, shareLabel, icon, trackAs }: CopyButtonProps) {
+export function CopyButton({ value, label, tone, shareLabel, icon, trackAs }: CopyButtonProps): ReactElement | null {
   const [flash, setFlash] = useState<Flash | null>(null);
   const [share] = useState(() => shareLabel !== undefined && canShare());
 

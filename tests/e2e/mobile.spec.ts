@@ -97,6 +97,8 @@ test("closes a sheet on Back, as an app does, and leaves the screen under it", a
   await page.getByRole("button", { name: /^Indices :/ }).click();
   await page.getByRole("dialog", { name: "Indices" }).getByRole("button", { name: "Fermer" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The sheet goes first, its history entry a moment later (useBackCloses): a Back in between would only pop that entry.
+  await expect.poll(() => page.evaluate(() => "lyrixLayer" in (window.history.state ?? {}))).toBe(false);
   await page.goBack();
   await expect(page).toHaveURL(/\/comment-jouer$/);
 });

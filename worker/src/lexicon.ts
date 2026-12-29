@@ -1,5 +1,6 @@
 import { isNumberWord } from "../../src/game/tokenize";
-import { LEXICON } from "./lexiconWords";
+import LEXICON from "./lexicon.txt";
+import type { TableReader } from "./similarity";
 
 /**
  * Whether the game knows a word, as Pedantix does: a guess that is no word at
@@ -8,11 +9,13 @@ import { LEXICON } from "./lexiconWords";
  * before this, by the caller), a word the song's similarity table scores (the
  * embedding model's vocabulary: proper nouns, English, slang), and every word
  * of the lexicon - the French word list and its hand-curated additions
- * (scripts/build-lexicon.ts, generated into lexiconWords.ts).
+ * (scripts/build-lexicon.ts, generated into lexicon.txt).
  *
  * The lexicon is one string of ~325,000 sorted words, one per line, searched
- * in place: nothing is built from it, so a cold isolate pays nothing, and a
- * lookup is ~19 comparisons, whatever the song.
+ * in place: nothing is built from it, and a lookup is ~19 comparisons,
+ * whatever the song. A text module (wrangler's default rule for .txt), not a
+ * string in a script: V8 took some 30 ms to read it as code, on every cold
+ * isolate, which is what most players of a quiet hour meet.
  */
 
 /** A guess's key as the lexicon holds it: plain apostrophes (keys are already normalized). */
@@ -40,9 +43,7 @@ export function inLexicon(key: string, lexicon: string = LEXICON): boolean {
 }
 
 /** What tells the Worker a word is one: the song's similarity table's scores, when there is one. */
-export interface KnownScores {
-  scores: Record<string, number>;
-}
+export type KnownScores = Pick<TableReader, "score">;
 
 /**
  * Whether a guess that isn't in the song is a word the game knows. `key` is
@@ -54,6 +55,6 @@ export interface KnownScores {
 export function isKnownWord(key: string, table: KnownScores | null | undefined): boolean {
   if (table === undefined) return true;
   if (isNumberWord(key)) return true;
-  if (table !== null && Object.prototype.hasOwnProperty.call(table.scores, key)) return true;
+  if (table !== null && table.score(key) !== undefined) return true;
   return inLexicon(key);
 }

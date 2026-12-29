@@ -98,6 +98,42 @@ describe("preparing the songs of the days to come", () => {
     expect(lrclibCalls).toEqual([]);
   });
 
+  // Two KV reads one after the other, on every cold isolate's first round.
+  it("has a cold isolate read the day's pin and its song together", async () => {
+    lrclib();
+    await prepareSongs(env(), NOW);
+    resetSongMemo();
+    const asked: string[] = [];
+    let answerPin: () => void = () => {};
+    const pinRead = new Promise<void>((resolve) => (answerPin = resolve));
+    const slow = {
+      get: async (key: string) => {
+        asked.push(key);
+        if (key.startsWith("day:")) await pinRead;
+        return SONGS.get(key);
+      },
+      put: async () => {},
+    };
+
+    const { id } = catalogRotation(NOW)[0];
+    const song = getSongOfDay(NOW, { SONGS: slow });
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    expect([...asked].sort()).toEqual([`day:${utcDay(NOW)}`, `song:${id}`]);
+
+    answerPin();
+    expect((await song).id).toBe(id);
+    // The copy read ahead is the one played: not read again.
+    expect(asked).toHaveLength(2);
+  });
+
+  it("plays the day's pin all the same when it isn't the rotation's pick", async () => {
+    lrclib();
+    const [, spare] = catalogRotation(NOW);
+    await SONGS.put(`day:${utcDay(NOW)}`, spare.id);
+    expect((await getSongOfDay(NOW, { SONGS })).id).toBe(spare.id);
+    expect(lrclibCalls).toEqual([spare.artist]);
+  });
+
   it("asks LRCLIB nothing about a song already kept", async () => {
     lrclib();
     await prepareSongs(env(), NOW);

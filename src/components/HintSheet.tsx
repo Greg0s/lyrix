@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { hintCardText, hintRows } from "../game/hints";
 import { EVENTS, track } from "../analytics";
 import type { HintChoice, RoundHints } from "../game/types";
@@ -19,7 +20,7 @@ interface HintSheetProps {
  * collapsed far above): the hints that can be picked, as a sheet from the
  * bottom of the screen. Picking one closes it; the dock then says what it was.
  */
-export function HintSheet({ hints, group, onReveal, onClosed, noAudio = false }: HintSheetProps) {
+export function HintSheet({ hints, group, onReveal, onClosed, noAudio = false }: HintSheetProps): ReactElement {
   const text = hintCardText(hints, { victory: false, group, noAudio });
   const choices = hintRows(hints, false, noAudio).filter((row) => row.kind === "choice");
   return (

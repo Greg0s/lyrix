@@ -10,7 +10,7 @@ import { SAMPLE_SIMILARITY_SCORES, sampleNearTable } from "./sampleSimilarity";
  *
  * Nothing is computed here: the whole point of the design is that the
  * embedding maths happens offline (scripts/build-similarity-table.ts) and the
- * request path is a single KV read plus a couple of property lookups. See
+ * request path is a single KV read plus a couple of lookups in its text. See
  * CLAUDE.md ("Semantic proximity scoring") for the pipeline. The one thing
  * worked out per guess is how close a guessed number is to the song's own
  * numbers, which is arithmetic, not embeddings (see numberHint).
@@ -31,6 +31,7 @@ export interface SimilarityEnv {
   SIMILARITY_SAMPLE?: string;
 }
 
+/** A table as it is built and stored, in JSON. The Worker never holds one: it reads the stored text in place (TableReader). */
 export interface SimilarityTable {
   version: number;
   songId: string;
@@ -48,6 +49,21 @@ export interface SimilarityTable {
    * words (see src/game/functionWords.ts).
    */
   near: Record<string, number[]>;
+}
+
+/**
+ * What a guess asks of a table, however the table is held: the stored text
+ * itself (openStoredTable), or an object already parsed (tableReader).
+ */
+export interface TableReader {
+  readonly songId: string;
+  readonly model: string;
+  /** See SimilarityTable. */
+  readonly targets: readonly string[];
+  /** What the table holds as `key`'s score, as stored: undefined for a word it doesn't cover. */
+  score(key: string): unknown;
+  /** What it holds as `key`'s placements, as stored: undefined for a word close to no song word. */
+  near(key: string): unknown;
 }
 
 /** What a missed guess is told: how close it is overall, and which hidden words it is close to. */
@@ -79,13 +95,101 @@ export function parseSimilarityTable(value: unknown): SimilarityTable | null {
     version: SIMILARITY_TABLE_VERSION,
     songId: value.songId,
     model: typeof value.model === "string" ? value.model : "unknown",
-    // Entries are validated lazily on lookup instead of up front: a production
-    // table holds ~50k words and walking it on every guess would defeat the
-    // "no work in the hot path" design.
+    // Entries are validated on lookup rather than up front: a table holds ~50k words.
     scores: value.scores as Record<string, number>,
     targets: targets as string[],
     near: value.near as Record<string, number[]>,
   };
+}
+
+function own(record: Readonly<Record<string, unknown>>, key: string): unknown {
+  return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
+}
+
+/** A parsed table, read by key: the dev placeholder, the tooling, and a stored table laid out in an unexpected way. */
+export function tableReader(table: SimilarityTable): TableReader {
+  const { songId, model, targets, scores, near } = table;
+  return { songId, model, targets, score: (key) => own(scores, key), near: (key) => own(near, key) };
+}
+
+// How `npm run similarity:build` lays a table out: JSON.stringify of a
+// SimilarityTable, its properties in the order the interface gives them. No
+// word can fake one of these: a quote inside a JSON string is escaped.
+const STORED_HEAD = /^\{"version":(\d+),"songId":("(?:[^"\\]|\\.)*"),"model":("(?:[^"\\]|\\.)*"),"scores":\{/;
+const TARGETS_MARK = '},"targets":[';
+const NEAR_MARK = '],"near":{';
+const STORED_TAIL = "}}";
+
+/** Where `key`'s value starts in the inside of a flat JSON object, or -1. */
+function valueStart(inside: string, key: string): number {
+  const mark = `${JSON.stringify(key)}:`;
+  const at = inside.indexOf(mark);
+  return at === -1 ? -1 : at + mark.length;
+}
+
+/**
+ * A stored table read where it lies, without parsing it. JSON.parse of a
+ * production table (1.3 MB, ~50k words) built tens of thousands of strings
+ * and arrays for the handful a day's guesses ask about: about 33 ms of CPU,
+ * where the Workers Free plan allows a request 10, on the first missed guess
+ * of every isolate and again each time the memo expired. Opening one is now
+ * a few searches of its text, and a lookup one more, native and under half a
+ * millisecond for a word it doesn't hold; words are stored most frequent
+ * first, so the ones players type are found near its start.
+ *
+ * Null when the text isn't laid out as expected: readStoredTable parses it then.
+ */
+function openStoredTable(raw: string): TableReader | null {
+  const head = STORED_HEAD.exec(raw);
+  if (!head || Number(head[1]) !== SIMILARITY_TABLE_VERSION || !raw.endsWith(STORED_TAIL)) return null;
+  const targetsAt = raw.indexOf(TARGETS_MARK, head[0].length);
+  const nearAt = targetsAt === -1 ? -1 : raw.indexOf(NEAR_MARK, targetsAt);
+  if (nearAt === -1) return null;
+
+  // Views on `raw`, not copies: each search stays within its half of the table.
+  const scores = raw.slice(head[0].length, targetsAt);
+  const near = raw.slice(nearAt + NEAR_MARK.length, -STORED_TAIL.length);
+  const targets: unknown = JSON.parse(raw.slice(targetsAt + TARGETS_MARK.length - 1, nearAt + 1));
+  if (!Array.isArray(targets) || !targets.every((target: unknown) => typeof target === "string")) return null;
+
+  // One guess asks for its score more than once: is the word known, then how close.
+  let lastKey: string | null = null;
+  let lastScore: unknown;
+  return {
+    songId: JSON.parse(head[2]) as string,
+    model: JSON.parse(head[3]) as string,
+    targets: targets as string[],
+    score(key) {
+      if (key === lastKey) return lastScore;
+      const at = valueStart(scores, key);
+      const end = at === -1 ? -1 : scores.indexOf(",", at);
+      lastKey = key;
+      lastScore = at === -1 ? undefined : Number(scores.slice(at, end === -1 ? undefined : end));
+      return lastScore;
+    },
+    near(key) {
+      const at = valueStart(near, key);
+      if (at === -1) return undefined;
+      try {
+        return JSON.parse(near.slice(at, near.indexOf("]", at) + 1)) as unknown;
+      } catch {
+        // Not a list: no placement, never a failed guess.
+        return undefined;
+      }
+    },
+  };
+}
+
+/** The table a stored value holds, or null for one that isn't a readable table of this version. */
+export function readStoredTable(raw: string): TableReader | null {
+  try {
+    const opened = openStoredTable(raw);
+    if (opened) return opened;
+    const parsed = parseSimilarityTable(JSON.parse(raw) as unknown);
+    return parsed ? tableReader(parsed) : null;
+  } catch {
+    return null;
+  }
 }
 
 // Dev-only, once per isolate: without this, the placeholder table's handful of
@@ -131,15 +235,11 @@ function announceTableProblem(songId: string, problem: string): void {
 const KV_CACHE_TTL_SECONDS = 3600;
 
 /**
- * How long this isolate keeps a table it has already parsed. A production
- * table holds tens of thousands of entries, and JSON.parse of the whole thing
- * ran on *every* guess — by far the most expensive thing in the request path,
- * for a value that is the same for every player all day. It was kept to five
- * minutes so a re-uploaded table would show up quickly, but the KV read
+ * How long this isolate keeps a table it has read: over a megabyte out of KV,
+ * the same for every player all day. No use reading it again sooner: the read
  * itself may be answered from the colo's cache for KV_CACHE_TTL_SECONDS (an
- * hour) anyway: five minutes only meant re-parsing megabytes twelve times an
- * hour per song and isolate, for a table that changes when a song joins the
- * catalog, before anyone plays it.
+ * hour) anyway, and a table changes when a song joins the catalog, before
+ * anyone plays it.
  */
 export const TABLE_MEMO_TTL_MS = 30 * 60 * 1000;
 
@@ -160,16 +260,16 @@ interface MemoizedTable {
   bound: boolean;
   sample: boolean;
   songId: string;
-  table: SimilarityTable | null;
+  table: TableReader | null;
   expiresAt: number;
 }
 
 /**
- * How many songs' tables an isolate keeps parsed. Today's song is not the only
- * one in play: the archives let players spread over the last 30 days, and a
- * single slot would make two players on different days re-read and re-parse
- * a whole table on every guess of either. A parsed table is a few megabytes,
- * so the least recently used goes past this many.
+ * How many songs' tables an isolate keeps. Today's song is not the only one
+ * in play: the archives let players spread over the last 30 days, and a
+ * single slot would make two players on different days read a whole table
+ * again on every guess of either. A table is over a megabyte of text, so the
+ * least recently used goes past this many.
  */
 const MAX_MEMOIZED_TABLES = 8;
 
@@ -177,28 +277,27 @@ const MAX_MEMOIZED_TABLES = 8;
 const memoized = new Map<string, MemoizedTable>();
 
 /**
- * Tables being read and parsed right now, by song and configuration. Guesses
- * arriving together on a cold isolate (or just after a table's memo expired)
- * used to each read the whole table from KV and JSON.parse it - megabytes,
- * the most expensive step there is - all for the same result. They now wait
+ * Tables being read right now, by song and configuration. Guesses arriving
+ * together on a cold isolate (or just after a table's memo expired) used to
+ * each read the whole table from KV, all for the same result. They now wait
  * for the first one's.
  */
-const reading = new Map<string, Promise<SimilarityTable | null | undefined>>();
+const reading = new Map<string, Promise<TableReader | null | undefined>>();
 
-/** Drops the isolate's parsed tables, and what it has already said about them. For tests; production relies on the TTLs above. */
+/** Drops the isolate's tables, and what it has already said about them. For tests; production relies on the TTLs above. */
 export function resetSimilarityMemo(): void {
   memoized.clear();
   reading.clear();
   announcedTables.clear();
 }
 
-function memoizedFor(env: SimilarityEnv, song: Song, now: number): MemoizedTable | null {
-  const entry = memoized.get(song.id);
+function memoizedFor(env: SimilarityEnv, songId: string, now: number): MemoizedTable | null {
+  const entry = memoized.get(songId);
   if (!entry || entry.expiresAt <= now) return null;
   if (entry.bound !== (env.SIMILARITY !== undefined)) return null;
   if (entry.sample !== (env.SIMILARITY_SAMPLE === "1")) return null;
-  memoized.delete(song.id);
-  memoized.set(song.id, entry);
+  memoized.delete(songId);
+  memoized.set(songId, entry);
   return entry;
 }
 
@@ -218,71 +317,71 @@ function remember(entry: MemoizedTable): void {
  */
 const READ_FAILED = Symbol("similarity read failed");
 
-async function readTable(env: SimilarityEnv, song: Song): Promise<SimilarityTable | null | typeof READ_FAILED> {
+/** The dev placeholder's table for `song` (sampleSimilarity.ts). */
+function sampleTable(song: Song): TableReader {
+  announceSampleMode();
+  return tableReader({
+    version: SIMILARITY_TABLE_VERSION,
+    songId: song.id,
+    model: "sample",
+    scores: SAMPLE_SIMILARITY_SCORES,
+    ...sampleNearTable(song),
+  });
+}
+
+async function readTable(
+  env: SimilarityEnv,
+  songId: string,
+  sample: () => TableReader | null
+): Promise<TableReader | null | typeof READ_FAILED> {
   if (env.SIMILARITY) {
     let raw: string | null;
     try {
-      raw = await env.SIMILARITY.get(song.id, { cacheTtl: KV_CACHE_TTL_SECONDS });
+      raw = await env.SIMILARITY.get(songId, { cacheTtl: KV_CACHE_TTL_SECONDS });
     } catch (error) {
-      console.warn(`similarity: reading the table of "${song.id}" failed`, error);
+      console.warn(`similarity: reading the table of "${songId}" failed`, error);
       return READ_FAILED;
     }
     if (raw === null) {
-      announceTableProblem(song.id, `the SIMILARITY namespace holds no table for "${song.id}".`);
+      announceTableProblem(songId, `the SIMILARITY namespace holds no table for "${songId}".`);
     } else {
-      let stored: SimilarityTable | null;
-      try {
-        stored = parseSimilarityTable(JSON.parse(raw) as unknown);
-      } catch {
-        stored = null;
-      }
+      const stored = readStoredTable(raw);
       if (stored) return stored;
       // A table that can't be read is not a reason to serve the placeholder in
       // its place: a wrong score is worse than none, and the log says which.
       announceTableProblem(
-        song.id,
-        `the table stored for "${song.id}" isn't a readable version ${SIMILARITY_TABLE_VERSION} table, so it is ignored.`
+        songId,
+        `the table stored for "${songId}" isn't a readable version ${SIMILARITY_TABLE_VERSION} table, so it is ignored.`
       );
       return null;
     }
   }
 
-  if (env.SIMILARITY_SAMPLE === "1") {
-    announceSampleMode();
-    return {
-      version: SIMILARITY_TABLE_VERSION,
-      songId: song.id,
-      model: "sample",
-      scores: SAMPLE_SIMILARITY_SCORES,
-      ...sampleNearTable(song),
-    };
-  }
-  return null;
+  return env.SIMILARITY_SAMPLE === "1" ? sample() : null;
 }
 
-/**
- * The song's table: null when there is none (unbound, never uploaded,
- * unreadable), undefined when KV didn't answer just now - nothing is
- * remembered then, and the next guess asks again. Never throws.
- */
-export async function readSimilarityTable(env: SimilarityEnv, song: Song): Promise<SimilarityTable | null | undefined> {
+function sharedTable(
+  env: SimilarityEnv,
+  songId: string,
+  sampled: () => TableReader | null
+): Promise<TableReader | null | undefined> {
   const now = Date.now();
-  const hit = memoizedFor(env, song, now);
-  if (hit) return hit.table;
+  const hit = memoizedFor(env, songId, now);
+  if (hit) return Promise.resolve(hit.table);
 
   const bound = env.SIMILARITY !== undefined;
   const sample = env.SIMILARITY_SAMPLE === "1";
-  const readingKey = `${song.id}|${bound}|${sample}`;
+  const readingKey = `${songId}|${bound}|${sample}`;
   const pending = reading.get(readingKey);
   if (pending) return pending;
 
   // readTable never throws, so neither does this.
-  const read = readTable(env, song).then((table) => {
+  const read = readTable(env, songId, sampled).then((table) => {
     if (table === READ_FAILED) return undefined;
     remember({
       bound,
       sample,
-      songId: song.id,
+      songId,
       table,
       expiresAt: now + (table ? TABLE_MEMO_TTL_MS : MISS_MEMO_TTL_MS),
     });
@@ -293,24 +392,41 @@ export async function readSimilarityTable(env: SimilarityEnv, song: Song): Promi
   return shared;
 }
 
+/**
+ * The song's table: null when there is none (unbound, never uploaded,
+ * unreadable), undefined when KV didn't answer just now - nothing is
+ * remembered then, and the next guess asks again. Never throws.
+ */
+export function readSimilarityTable(env: SimilarityEnv, song: Song): Promise<TableReader | null | undefined> {
+  return sharedTable(env, song.id, () => sampleTable(song));
+}
+
+/**
+ * Reads a song's table before a guess needs it, so the first missed guess of
+ * a cold isolate doesn't wait for over a megabyte to come out of KV: while the
+ * round is handed out, or while the guess's own song is being read. Nothing to
+ * do for the dev placeholder, which is built from the song. Never throws.
+ */
+export async function warmSimilarityTable(env: SimilarityEnv, songId: string): Promise<void> {
+  if (!env.SIMILARITY || env.SIMILARITY_SAMPLE === "1") return;
+  await sharedTable(env, songId, () => null);
+}
+
 /** Never throws: a KV hiccup or a malformed table degrades to "no score", never to a failed guess. */
-export async function loadSimilarityTable(env: SimilarityEnv, song: Song): Promise<SimilarityTable | null> {
+export async function loadSimilarityTable(env: SimilarityEnv, song: Song): Promise<TableReader | null> {
   return (await readSimilarityTable(env, song)) ?? null;
 }
 
 /** `null` for a word the table doesn't cover, so the UI can tell "far away" from "unknown word". */
-export function scoreFromTable(table: SimilarityTable | null, key: string): number | null {
-  if (!table) return null;
-  if (!Object.prototype.hasOwnProperty.call(table.scores, key)) return null;
-  const raw = table.scores[key];
+export function scoreFromTable(table: TableReader | null, key: string): number | null {
+  const raw = table?.score(key);
   return typeof raw === "number" && Number.isFinite(raw) ? clampScore(raw) : null;
 }
 
 /** The song words a table says `key` is close to, closest first, with any malformed pair dropped. */
-export function nearTargetsFromTable(table: SimilarityTable | null, key: string): NearTarget[] {
-  if (!table || !Object.prototype.hasOwnProperty.call(table.near, key)) return [];
-  const pairs: unknown = table.near[key];
-  if (!Array.isArray(pairs)) return [];
+export function nearTargetsFromTable(table: TableReader | null, key: string): NearTarget[] {
+  const pairs = table?.near(key);
+  if (!table || !Array.isArray(pairs)) return [];
 
   const targets: NearTarget[] = [];
   for (let i = 0; i + 1 < pairs.length; i += 2) {
@@ -330,7 +446,7 @@ export function nearTargetsFromTable(table: SimilarityTable | null, key: string)
  * is trying to find.
  */
 export function nearSlotsFromTable(
-  table: SimilarityTable | null,
+  table: TableReader | null,
   key: string,
   song: Song,
   foundKeys: ReadonlySet<string>
@@ -376,7 +492,7 @@ export function numberHint(song: Song, key: string, foundKeys: ReadonlySet<strin
 
 /** The hint for a missed guess, from the song's table (null: none, so no hint of any kind). */
 export function hintFromTable(
-  table: SimilarityTable | null,
+  table: TableReader | null,
   song: Song,
   key: string,
   foundKeys: ReadonlySet<string>
@@ -384,7 +500,9 @@ export function hintFromTable(
   // No table, no hint of any kind, numbers included: the feature is simply off.
   if (!table) return { score: null, near: [] };
   if (isNumberWord(key)) return numberHint(song, key, foundKeys);
-  return { score: scoreFromTable(table, key), near: nearSlotsFromTable(table, key, song, foundKeys) };
+  const score = scoreFromTable(table, key);
+  // A word's score is its best against any song word: under NEAR_SCORE, it is close to none.
+  return { score, near: score === null || score < NEAR_SCORE ? [] : nearSlotsFromTable(table, key, song, foundKeys) };
 }
 
 /** One KV read per guess, for both halves of the hint. */

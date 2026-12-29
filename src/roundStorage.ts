@@ -1,4 +1,4 @@
-import type { TriedWord } from "./hooks/useGame";
+import type { TriedWord } from "./hooks/gameTypes";
 import type { ArchiveEntry } from "./game/archive";
 import { archiveDays, isDayKey, utcDay } from "./game/daily";
 import { revealedWords, wordCount } from "./game/delta";
