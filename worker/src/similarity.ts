@@ -291,13 +291,13 @@ export function resetSimilarityMemo(): void {
   announcedTables.clear();
 }
 
-function memoizedFor(env: SimilarityEnv, song: Song, now: number): MemoizedTable | null {
-  const entry = memoized.get(song.id);
+function memoizedFor(env: SimilarityEnv, songId: string, now: number): MemoizedTable | null {
+  const entry = memoized.get(songId);
   if (!entry || entry.expiresAt <= now) return null;
   if (entry.bound !== (env.SIMILARITY !== undefined)) return null;
   if (entry.sample !== (env.SIMILARITY_SAMPLE === "1")) return null;
-  memoized.delete(song.id);
-  memoized.set(song.id, entry);
+  memoized.delete(songId);
+  memoized.set(songId, entry);
   return entry;
 }
 
@@ -317,66 +317,71 @@ function remember(entry: MemoizedTable): void {
  */
 const READ_FAILED = Symbol("similarity read failed");
 
-async function readTable(env: SimilarityEnv, song: Song): Promise<TableReader | null | typeof READ_FAILED> {
+/** The dev placeholder's table for `song` (sampleSimilarity.ts). */
+function sampleTable(song: Song): TableReader {
+  announceSampleMode();
+  return tableReader({
+    version: SIMILARITY_TABLE_VERSION,
+    songId: song.id,
+    model: "sample",
+    scores: SAMPLE_SIMILARITY_SCORES,
+    ...sampleNearTable(song),
+  });
+}
+
+async function readTable(
+  env: SimilarityEnv,
+  songId: string,
+  sample: () => TableReader | null
+): Promise<TableReader | null | typeof READ_FAILED> {
   if (env.SIMILARITY) {
     let raw: string | null;
     try {
-      raw = await env.SIMILARITY.get(song.id, { cacheTtl: KV_CACHE_TTL_SECONDS });
+      raw = await env.SIMILARITY.get(songId, { cacheTtl: KV_CACHE_TTL_SECONDS });
     } catch (error) {
-      console.warn(`similarity: reading the table of "${song.id}" failed`, error);
+      console.warn(`similarity: reading the table of "${songId}" failed`, error);
       return READ_FAILED;
     }
     if (raw === null) {
-      announceTableProblem(song.id, `the SIMILARITY namespace holds no table for "${song.id}".`);
+      announceTableProblem(songId, `the SIMILARITY namespace holds no table for "${songId}".`);
     } else {
       const stored = readStoredTable(raw);
       if (stored) return stored;
       // A table that can't be read is not a reason to serve the placeholder in
       // its place: a wrong score is worse than none, and the log says which.
       announceTableProblem(
-        song.id,
-        `the table stored for "${song.id}" isn't a readable version ${SIMILARITY_TABLE_VERSION} table, so it is ignored.`
+        songId,
+        `the table stored for "${songId}" isn't a readable version ${SIMILARITY_TABLE_VERSION} table, so it is ignored.`
       );
       return null;
     }
   }
 
-  if (env.SIMILARITY_SAMPLE === "1") {
-    announceSampleMode();
-    return tableReader({
-      version: SIMILARITY_TABLE_VERSION,
-      songId: song.id,
-      model: "sample",
-      scores: SAMPLE_SIMILARITY_SCORES,
-      ...sampleNearTable(song),
-    });
-  }
-  return null;
+  return env.SIMILARITY_SAMPLE === "1" ? sample() : null;
 }
 
-/**
- * The song's table: null when there is none (unbound, never uploaded,
- * unreadable), undefined when KV didn't answer just now - nothing is
- * remembered then, and the next guess asks again. Never throws.
- */
-export async function readSimilarityTable(env: SimilarityEnv, song: Song): Promise<TableReader | null | undefined> {
+function sharedTable(
+  env: SimilarityEnv,
+  songId: string,
+  sampled: () => TableReader | null
+): Promise<TableReader | null | undefined> {
   const now = Date.now();
-  const hit = memoizedFor(env, song, now);
-  if (hit) return hit.table;
+  const hit = memoizedFor(env, songId, now);
+  if (hit) return Promise.resolve(hit.table);
 
   const bound = env.SIMILARITY !== undefined;
   const sample = env.SIMILARITY_SAMPLE === "1";
-  const readingKey = `${song.id}|${bound}|${sample}`;
+  const readingKey = `${songId}|${bound}|${sample}`;
   const pending = reading.get(readingKey);
   if (pending) return pending;
 
   // readTable never throws, so neither does this.
-  const read = readTable(env, song).then((table) => {
+  const read = readTable(env, songId, sampled).then((table) => {
     if (table === READ_FAILED) return undefined;
     remember({
       bound,
       sample,
-      songId: song.id,
+      songId,
       table,
       expiresAt: now + (table ? TABLE_MEMO_TTL_MS : MISS_MEMO_TTL_MS),
     });
@@ -385,6 +390,26 @@ export async function readSimilarityTable(env: SimilarityEnv, song: Song): Promi
   const shared = read.finally(() => reading.delete(readingKey));
   reading.set(readingKey, shared);
   return shared;
+}
+
+/**
+ * The song's table: null when there is none (unbound, never uploaded,
+ * unreadable), undefined when KV didn't answer just now - nothing is
+ * remembered then, and the next guess asks again. Never throws.
+ */
+export function readSimilarityTable(env: SimilarityEnv, song: Song): Promise<TableReader | null | undefined> {
+  return sharedTable(env, song.id, () => sampleTable(song));
+}
+
+/**
+ * Reads a song's table before a guess needs it, so the first missed guess of
+ * a cold isolate doesn't wait for over a megabyte to come out of KV: while the
+ * round is handed out, or while the guess's own song is being read. Nothing to
+ * do for the dev placeholder, which is built from the song. Never throws.
+ */
+export async function warmSimilarityTable(env: SimilarityEnv, songId: string): Promise<void> {
+  if (!env.SIMILARITY || env.SIMILARITY_SAMPLE === "1") return;
+  await sharedTable(env, songId, () => null);
 }
 
 /** Never throws: a KV hiccup or a malformed table degrades to "no score", never to a failed guess. */

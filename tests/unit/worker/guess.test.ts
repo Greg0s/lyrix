@@ -40,6 +40,11 @@ function similarityKv({ scores = {}, near = {}, songId }: KvTable): SimilarityKv
   };
 }
 
+/** A stored table holding these scores. */
+function table(scores: Record<string, number>): string {
+  return JSON.stringify({ version: SIMILARITY_TABLE_VERSION, songId: "any", model: "test-model", scores, targets: [], near: {} });
+}
+
 // Long enough to clear resolveSong.ts's MIN_LYRIC_WORDS floor, which a real
 // song always does and an LRCLIB stub never does.
 const FIXTURE_LYRICS = [
@@ -578,18 +583,59 @@ describe("POST /api/guess — proximity score", () => {
     expect(body.score).toBe(37);
   });
 
-  it("gives a found word the top score without touching the table", async () => {
+  it("gives a found word the top score without waiting for the table", async () => {
     const round = await getRound();
     const song = await playedSong(round);
     const titleWord = tokenize(song.title).find((t) => t.isWord);
     if (!titleWord) throw new Error("song title has no word tokens");
 
-    const get = vi.fn(async () => null);
+    // A KV that never answers: the guess would hang with it.
+    const get = () => new Promise<string | null>(() => {});
     const { body } = await guess(round.state, titleWord.text, { ...env, SIMILARITY: { get } });
     expect(body.found).toBe(true);
     expect(body.score).toBe(100);
     expect(body.near).toEqual([]);
-    expect(get).not.toHaveBeenCalled();
+  });
+
+  // The first missed word used to wait for its song's table, over a megabyte
+  // out of KV: seconds after the round was handed out, on the same isolate.
+  it("has the table read by the time the round is played, held by the request past its answer", async () => {
+    const get = vi.fn(async () => table({ xylophone: 37 }));
+    const scoring = { ...env, SIMILARITY: { get } };
+    const waited: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (work: Promise<unknown>) => void waited.push(work), passThroughOnException: () => {}, props: {} };
+
+    const round = (await (await app.request("/api/round", {}, scoring, ctx)).json()) as RoundView;
+    expect(waited).toHaveLength(1);
+    await Promise.all(waited);
+    expect(get).toHaveBeenCalledTimes(1);
+
+    expect((await guess(round.state, "xylophone", scoring)).body.score).toBe(37);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  // A returning player's first guess can be a cold isolate's first request.
+  it("reads the table alongside the song, not after it, on a cold isolate", async () => {
+    const round = await getRound();
+    resetSongMemo();
+    const asked: string[] = [];
+    let answerSong: (value: null) => void = () => {};
+    const SONGS = {
+      get: (key: string) => {
+        asked.push(key);
+        return new Promise<null>((resolve) => (answerSong = resolve));
+      },
+      put: async () => {},
+    };
+    const get = vi.fn(async () => table({ xylophone: 37 }));
+
+    const answer = guess(round.state, "xylophone", { ...env, SONGS, SIMILARITY: { get } });
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    expect(get).toHaveBeenCalledTimes(1);
+
+    answerSong(null);
+    expect((await answer).body.score).toBe(37);
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it("reads the table once for a whole round, not once per guess", async () => {
