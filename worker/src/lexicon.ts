@@ -1,5 +1,6 @@
 import { isNumberWord } from "../../src/game/tokenize";
 import { LEXICON } from "./lexiconWords";
+import type { TableReader } from "./similarity";
 
 /**
  * Whether the game knows a word, as Pedantix does: a guess that is no word at
@@ -40,9 +41,7 @@ export function inLexicon(key: string, lexicon: string = LEXICON): boolean {
 }
 
 /** What tells the Worker a word is one: the song's similarity table's scores, when there is one. */
-export interface KnownScores {
-  scores: Record<string, number>;
-}
+export type KnownScores = Pick<TableReader, "score">;
 
 /**
  * Whether a guess that isn't in the song is a word the game knows. `key` is
@@ -54,6 +53,6 @@ export interface KnownScores {
 export function isKnownWord(key: string, table: KnownScores | null | undefined): boolean {
   if (table === undefined) return true;
   if (isNumberWord(key)) return true;
-  if (table !== null && Object.prototype.hasOwnProperty.call(table.scores, key)) return true;
+  if (table !== null && table.score(key) !== undefined) return true;
   return inLexicon(key);
 }

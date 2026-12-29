@@ -36,7 +36,7 @@ describe("inLexicon", () => {
 });
 
 describe("isKnownWord", () => {
-  const table = { scores: { pikachu: 12 } };
+  const table = { score: (key: string) => (key === "pikachu" ? 12 : undefined) };
 
   it("knows a number, a word of the lexicon, and a word the song's table scores", () => {
     expect(isKnownWord("2015", null)).toBe(true);
