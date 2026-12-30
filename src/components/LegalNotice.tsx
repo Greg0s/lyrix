@@ -95,7 +95,7 @@ export function LegalNotice({ onClose, contact = CONTACT_EMAIL }: LegalNoticePro
             250&nbsp;essais. Le serveur du jeu les obtient de <a href="https://www.deezer.com">Deezer</a> (les
             pochettes, de l'éditeur pour les rares chansons que Deezer n'a pas) et te les envoie lui-même&nbsp;: ton
             navigateur ne contacte jamais Deezer. Un extrait ne se lance que si tu appuies dessus.
-            L'appli Android n'affiche ni ces pochettes, ni ces extraits, ni les paroles complètes.
+            L'appli Android n'affiche ni ces pochettes, ni ces extraits.
           </p>
           <p>Les polices Bricolage Grotesque et Figtree sont diffusées sous licence SIL Open Font License&nbsp;1.1.</p>
           {/* CC BY 3.0 (4.b) lets the credit sit wherever is reasonable: here, with the site's other credits. */}

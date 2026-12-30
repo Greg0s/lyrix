@@ -61,7 +61,7 @@ interface TitleGuessProps {
  * confetti bursts from the title (Celebration). A reload of the won round
  * does none of it.
  *
- * In the Android app, the panel has neither sleeve, extract nor checkbox
+ * In the Android app, the panel has neither sleeve nor extract
  * (src/androidApp.ts): the cover is never even asked for.
  */
 export const TitleGuess = memo(function TitleGuess({
@@ -84,7 +84,6 @@ export const TitleGuess = memo(function TitleGuess({
 }: TitleGuessProps) {
   // One tab stop into the title's bars, like the lyrics' (see useRovingBlanks).
   const roving = useRovingBlanks<HTMLHeadingElement>();
-  const inAndroidApp = isAndroidApp();
   const title = titleTokens.map((token) => token.text).join("");
   // How many words pop before the panel comes in.
   const style = celebration
@@ -108,7 +107,7 @@ export const TitleGuess = memo(function TitleGuess({
         <div className="lyrix-victory">
           <div className="lyrix-victory-main">
             {/* The sleeve, and the extract's record sliding out of it (VictoryPreview). */}
-            {inAndroidApp ? null : (
+            {isAndroidApp() ? null : (
               <div className="lyrix-sleeve">
                 {cover !== undefined ? <VictoryPreview cover={cover} /> : null}
                 <VictoryCover cover={cover} />
@@ -147,17 +146,15 @@ export const TitleGuess = memo(function TitleGuess({
               )}
             </div>
           </div>
-          {inAndroidApp ? null : (
-            <label className="lyrix-reveal-all">
-              <input
-                type="checkbox"
-                checked={revealAllLyrics}
-                onChange={onToggleRevealAllLyrics}
-                {...track(EVENTS.showAllLyrics)}
-              />
-              Afficher tous les lyrics
-            </label>
-          )}
+          <label className="lyrix-reveal-all">
+            <input
+              type="checkbox"
+              checked={revealAllLyrics}
+              onChange={onToggleRevealAllLyrics}
+              {...track(EVENTS.showAllLyrics)}
+            />
+            Afficher tous les lyrics
+          </label>
           <VictoryFoot
             archiveDay={archiveDay}
             daysLeft={daysLeft}

@@ -1,9 +1,10 @@
 /**
  * Whether the page runs inside the Play Store's app (android/, a Trusted Web
  * Activity), which shows less than the site (decided with the developer):
- * neither the full lyrics once the round is won, nor anything of Deezer's
- * (covers, extracts, the extract hint). None of them is licensed, and Google
- * Play takes down apps over it. The site and the installed PWA show them all.
+ * nothing of Deezer's (covers, extracts, the extract hint), which isn't
+ * licensed, and Google Play takes down apps over it. The site and the
+ * installed PWA show it all. The full lyrics of a won round stay in the app
+ * (the developer's decision).
  *
  * The app says so twice, on the first page it opens only: Chrome gives that
  * page an `android-app://<package>` referrer, and LauncherActivity.java adds

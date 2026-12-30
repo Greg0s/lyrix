@@ -4,9 +4,9 @@ import { titleWords } from "./titleWords";
 
 /**
  * The Play Store's app opens the site with `?app=android`
- * (LauncherActivity.java): a round won there shows neither the checkbox for
- * the full lyrics nor anything of Deezer's, which isn't even asked for. The
- * same round on the site has them all (src/androidApp.ts).
+ * (LauncherActivity.java): a round won there shows nothing of Deezer's, which
+ * isn't even asked for, but still offers the full lyrics. The same round on
+ * the site has it all (src/androidApp.ts).
  */
 
 const PIXEL = Buffer.from(
@@ -41,19 +41,19 @@ async function win(page: Page, address: string): Promise<string[]> {
   return asked;
 }
 
-async function expectNothingUnlicensed(page: Page): Promise<void> {
+async function expectNothingOfDeezers(page: Page): Promise<void> {
   await expect(page.locator(".lyrix-victory")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Afficher tous les lyrics" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Afficher tous les lyrics" })).toBeVisible();
   await expect(page.locator(".lyrix-sleeve")).toHaveCount(0);
   await expect(page.getByText("Extrait", { exact: true })).toHaveCount(0);
 }
 
-test("shows neither the full lyrics nor Deezer's content in the Android app, a reload included", async ({ page }) => {
+test("shows nothing of Deezer's in the Android app, the full lyrics still offered, a reload included", async ({ page }) => {
   const asked = await win(page, "/?app=android");
   await expect(page).toHaveURL(/\/$/);
-  await expectNothingUnlicensed(page);
+  await expectNothingOfDeezers(page);
   await page.reload();
-  await expectNothingUnlicensed(page);
+  await expectNothingOfDeezers(page);
   expect(asked).toEqual([]);
 });
 
