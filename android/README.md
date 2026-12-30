@@ -59,18 +59,10 @@ shown in Play Console under *Test and release → App integrity → App signing*
 (add the upload key's too, printed by the workflow's signing step, so a
 bundle installed outside Play works as well):
 
-```json
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "app.mintymoon.lyrix",
-      "sha256_cert_fingerprints": ["AA:BB:…"]
-    }
-  }
-]
-```
+The file lists the upload key's fingerprint today; Google's goes next to it,
+in the same `sha256_cert_fingerprints` list, once Play Console shows it after
+the first upload. Until then a bundle installed from Play opens with the
+address bar.
 
 ## Releasing a new version
 
