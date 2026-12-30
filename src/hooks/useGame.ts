@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isAndroidApp } from "../androidApp";
 import { isSongUnavailable, isTransientFailure, NoHintAudioError, UnknownWordError } from "../api/base";
 import { resumeRound, revealHint as requestHint, submitGuess } from "../api/client";
 import { revealRoomAnswer, revealRoomHint, submitRoomGuess } from "../api/rooms";
 import { utcDay } from "../game/daily";
 import { applyReveal, isGuessDelta, revealedWords, withHints } from "../game/delta";
-import { NO_HINT_AUDIO_MESSAGE } from "../game/hints";
+import { AUDIO_HINT, NO_HINT_AUDIO_MESSAGE, type ExtractHint } from "../game/hints";
 import { baseKey, elidedGuessKey, guessKey } from "../game/normalize";
 import { memberName, type RoomDaySummary, type RoomHint, type RoomMember, type RoomRoundMessage } from "../game/room";
 import { parseNearSlots } from "../game/slots";
@@ -40,6 +41,11 @@ import {
   type GameState,
 } from "./gameState";
 import { fetchDay, isAbort, SONG_RETRY_DELAYS_MS } from "./roundLoading";
+
+/** Whether the dock's news may speak of the extract hint: never in the Android app. */
+function extractHint(): ExtractHint {
+  return isAndroidApp() ? "hidden" : "offered";
+}
 
 /** What useGame gives the screen: the round on screen and what the player can do with it. */
 export interface Game extends Omit<GameState, "noHintAudio"> {
@@ -268,7 +274,7 @@ export function useGame(day: string | null = null): Game {
         // This very guess completed the title (RoomRound.winningKey): the
         // group's win is the player's. A teammate's, landing first, is not.
         const won = !result.duplicate && !round.victory && result.round.victory && result.winningKey === guess.key;
-        const unlocked = !result.duplicate && !result.round.victory && hintUnlocked(round.hints, result.round.hints);
+        const unlocked = !result.duplicate && !result.round.victory && hintUnlocked(round.hints, result.round.hints, extractHint());
         setState((prev) => ({
           ...prev,
           // Unless the player left the room while the guess was on its way.
@@ -307,7 +313,7 @@ export function useGame(day: string | null = null): Game {
       // What the guess changed, applied to the round it was made on (the one
       // whose state was sent); a full view (a win, or an older Worker) as is.
       const next = isGuessDelta(result) ? applyReveal(round, result.reveal, result.state, result.hints) : result;
-      const unlocked = !next.victory && hintUnlocked(round.hints, next.hints);
+      const unlocked = !next.victory && hintUnlocked(round.hints, next.hints, extractHint());
       // Parsed rather than trusted: a Worker deployed before close words were
       // placed in the lyrics sends no `near` at all.
       const near = parseNearSlots(result.near);
@@ -467,13 +473,14 @@ export function useGame(day: string | null = null): Game {
       const hintBy = message.latestHint ? message.hints?.find((hint) => hint.id === message.latestHint)?.by : undefined;
       let notice = prev.notice;
       if (message.latestHint && hintBy && hintBy.id !== current.you && !quiet) {
-        notice = revealNotice(message.latestHint, message.round.hints, seq, hintBy, current.you);
+        // The Android app has no extract to listen to, so nothing to say of it.
+        if (message.latestHint !== AUDIO_HINT || extractHint() !== "hidden") notice = revealNotice(message.latestHint, message.round.hints, seq, hintBy, current.you);
       } else if (veiledWin && message.winner && message.winner.id !== current.you && !quiet) {
         notice = { text: `${memberName(message.winner, current.you)} a trouvé la chanson !`, seq, by: message.winner, outcome: "found" };
       } else if (latest && latest.by.id !== current.you && !quiet) {
         // Their guess made a hint available: that is the news, more than the word.
         notice =
-          !winning && hintUnlocked(current.round?.hints, message.round.hints)
+          !winning && hintUnlocked(current.round?.hints, message.round.hints, extractHint())
             ? unlockNotice(seq, true, latest.found ? latest.key : undefined)
             : teammateNotice(latest, current.you, seq, winning);
       }

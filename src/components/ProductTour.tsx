@@ -2,7 +2,8 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState,
 import { createPortal } from "react-dom";
 import { useBackCloses } from "../hooks/useBackCloses";
 import { prefersReducedMotion } from "../reducedMotion";
-import { placeTip, spotlightBox, TOUR_STEPS, type TourStep } from "../tour";
+import { isAndroidApp } from "../androidApp";
+import { placeTip, spotlightBox, tourSteps, type TourStep } from "../tour";
 
 interface ProductTourProps {
   /** The player went through every step, or skipped the rest ("Passer", Escape, Back). */
@@ -36,7 +37,7 @@ export const ProductTour = memo(function ProductTour({ onDone }: ProductTourProp
   // once the page is committed, since the tour mounts in the same render as
   // the round it points at, before paint all the same.
   const [steps, setSteps] = useState<readonly TourStep[] | null>(null);
-  useLayoutEffect(() => setSteps(TOUR_STEPS.filter((step) => targetOf(step) !== null)), []);
+  useLayoutEffect(() => setSteps(tourSteps(!isAndroidApp()).filter((step) => targetOf(step) !== null)), []);
   const [index, setIndex] = useState(0);
   const step = steps?.[index];
   const last = steps !== null && index === steps.length - 1;

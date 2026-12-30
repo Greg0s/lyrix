@@ -47,8 +47,9 @@ public class LauncherActivity
         // Get the original launch Url.
         Uri uri = super.getLaunchingUrl();
 
-        
-
-        return uri;
+        // Tells the site it runs in the app, where it hides
+        // everything of Deezer's (src/androidApp.ts): Chrome's referrer says so
+        // too, but not every browser gives one. The site takes it back off.
+        return uri.buildUpon().appendQueryParameter("app", "android").build();
     }
 }

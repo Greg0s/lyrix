@@ -135,7 +135,7 @@ describe("the extract hint", () => {
     expect(isHintChoice(AUDIO_HINT)).toBe(true);
     expect(availableHints(hints(250))).toBe(3);
     expect(waitingHints(hints(250))).toBe(4);
-    expect(waitingHints(hints(250), true)).toBe(3);
+    expect(waitingHints(hints(250), "missing")).toBe(3);
   });
 
   it("runs a meter to 250 once the three are taken, then offers the extract", () => {
@@ -161,8 +161,29 @@ describe("the extract hint", () => {
 
   it("says so for a song without one, and offers nothing", () => {
     const ready = hints(250, [...all], values);
-    expect(hintRows(ready, false, true).at(-1)?.kind).toBe("missing");
-    expect(hintCardText(ready, { victory: false, group: false, noAudio: true })).toMatchObject({
+    expect(hintRows(ready, false, "missing").at(-1)?.kind).toBe("missing");
+    expect(hintCardText(ready, { victory: false, group: false, extract: "missing" })).toMatchObject({
+      badge: null,
+      meter: null,
+      footer: "Tous les indices sont révélés.",
+    });
+  });
+
+  it("is never mentioned where it is hidden (the Android app), a teammate's reveal included", () => {
+    const heard = { ...hints(260, ["era"], values), audio: "tok" };
+    expect(hintRows(heard, false, "hidden").map((row) => row.id)).toEqual([...all]);
+    expect(waitingHints(hints(250, [...all], values), "hidden")).toBe(0);
+    expect(revealedHintCount(heard, "hidden")).toBe(1);
+    for (const group of [false, true]) {
+      for (const victory of [false, true]) {
+        for (const round of [hints(5), hints(60), hints(60, ["era"], values), hints(180, [...all], values), heard]) {
+          const text = hintCardText(round, { victory, group, extract: "hidden" });
+          expect(JSON.stringify(text)).not.toMatch(/extrait|\b250\b/i);
+          expect(text.counter).toMatch(/ \/ 3$/);
+        }
+      }
+    }
+    expect(hintCardText(hints(180, [...all], values), { victory: false, group: false, extract: "hidden" })).toMatchObject({
       badge: null,
       meter: null,
       footer: "Tous les indices sont révélés.",

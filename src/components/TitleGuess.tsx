@@ -1,5 +1,6 @@
 import { memo, type CSSProperties } from "react";
 import { EVENTS, track } from "../analytics";
+import { isAndroidApp } from "../androidApp";
 import { useRovingBlanks } from "../hooks/useRovingBlanks";
 import { triesLabel } from "../game/archive";
 import { utcDay } from "../game/daily";
@@ -59,6 +60,9 @@ interface TitleGuessProps {
  * after another before the panel comes in (game.css, `is-celebrating`), and
  * confetti bursts from the title (Celebration). A reload of the won round
  * does none of it.
+ *
+ * In the Android app, the panel has neither sleeve nor extract
+ * (src/androidApp.ts): the cover is never even asked for.
  */
 export const TitleGuess = memo(function TitleGuess({
   titleTokens,
@@ -103,10 +107,12 @@ export const TitleGuess = memo(function TitleGuess({
         <div className="lyrix-victory">
           <div className="lyrix-victory-main">
             {/* The sleeve, and the extract's record sliding out of it (VictoryPreview). */}
-            <div className="lyrix-sleeve">
-              {cover !== undefined ? <VictoryPreview cover={cover} /> : null}
-              <VictoryCover cover={cover} />
-            </div>
+            {isAndroidApp() ? null : (
+              <div className="lyrix-sleeve">
+                {cover !== undefined ? <VictoryPreview cover={cover} /> : null}
+                <VictoryCover cover={cover} />
+              </div>
+            )}
             <div className="lyrix-victory-text">
               <p className="lyrix-victory-eyebrow">
                 {group ? "Bravo, le groupe l'a trouvée\u00a0!" : "Bravo, tu l'as trouvée\u00a0!"}

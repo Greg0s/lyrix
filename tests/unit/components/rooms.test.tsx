@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { detectAndroidApp, resetAndroidApp } from "../../../src/androidApp";
 import { markTourSeen } from "../../../src/tourStorage";
 import {
   PSEUDO_MAX_LENGTH,
@@ -1617,5 +1618,30 @@ describe("a room's hints", () => {
     expect(feedbackText()).toBe("Léo a révélé l'indice Style : Chanson.");
     expect(within(hintsCard()).getByText("Chanson")).toBeTruthy();
     expect(within(hintsCard()).getByText(/choisi par/).textContent).toBe("choisi par Léo");
+  });
+
+  // The app shows nothing of Deezer's (src/androidApp.ts), whoever in the room asked for it.
+  it("say nothing of the extract a teammate reveals to a member in the Android app", async () => {
+    window.history.replaceState(null, "", "/?app=android");
+    detectAndroidApp();
+    try {
+      seedRoom();
+      render(<GameScreen />);
+      const guesses = Array.from({ length: 250 }, (_, index) => roomGuess(`essai${index}`, leo, false));
+      latestSocket().receive(withHints(roundMessage(guesses), { tried: 250, used: [], values: {} }));
+      await waitFor(() => expect(screen.getByPlaceholderText(PLACEHOLDER)).toBeTruthy());
+
+      latestSocket().receive({
+        ...withHints(roundMessage(guesses), { tried: 250, used: [], values: {}, audio: "tok" }, [{ id: "audio", by: leo }]),
+        latestHint: "audio",
+      });
+
+      expect(screen.queryByText(/extrait/i)).toBeNull();
+      expect(document.querySelector("audio")).toBeNull();
+      expect(within(hintsCard()).getAllByRole("listitem")).toHaveLength(3);
+    } finally {
+      resetAndroidApp();
+      window.sessionStorage.clear();
+    }
   });
 });

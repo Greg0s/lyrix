@@ -1,3 +1,4 @@
+import { detectAndroidApp } from "./androidApp";
 import { startErrorReports } from "./errorReport";
 import { captureInstallPrompt } from "./install";
 import { registerServiceWorker } from "./pwa";
@@ -12,6 +13,8 @@ import "./styles/game.css";
 // (errorReport.ts), the round is asked for (roundPrefetch.ts), and the visit
 // is read off the address before GameScreen rewrites an invite link's (stats.ts).
 startErrorReports();
+// Whether this is the Play Store's app, read off the address and the referrer first.
+detectAndroidApp();
 prefetchTodayRound();
 startVisit();
 // Chromium may offer to install at once: its prompt is kept for InstallOffer.tsx.
